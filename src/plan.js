@@ -1,0 +1,202 @@
+// The training plan, by date.
+//
+// Each day maps to a list of sessions. A session is one thing to do
+// (a run, a strength circuit, a stretch routine) with clear steps.
+// Dates outside every plan fall back to the randomizer.
+
+// ---------- date helpers (local time, never UTC) ----------
+
+export function toKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function fromKey(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d, 12); // noon avoids DST edge cases
+}
+
+export function addDays(date, n) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + n);
+  return next;
+}
+
+function daysBetween(a, b) {
+  return Math.round((fromKey(toKey(b)) - fromKey(toKey(a))) / 86400000);
+}
+
+// Monday of the week containing `date`
+export function startOfWeek(date) {
+  const day = (date.getDay() + 6) % 7; // Mon = 0 ... Sun = 6
+  return addDays(fromKey(toKey(date)), -day);
+}
+
+// ---------- session builders ----------
+
+const min = (n) => n * 60;
+
+function runSession({ id, title, time, run, walk, reps, note }) {
+  const segments = [{ kind: 'walk', label: 'Brisk walk', detail: 'Warm up', secs: min(5) }];
+  for (let i = 1; i <= reps; i++) {
+    segments.push({ kind: 'run', label: 'Run', detail: `Round ${i} of ${reps}`, secs: min(run) });
+    segments.push({ kind: 'walk', label: 'Walk', detail: `Round ${i} of ${reps}`, secs: min(walk) });
+  }
+  segments.push({ kind: 'walk', label: 'Walk', detail: 'Cool down', secs: min(5) });
+
+  const total = segments.reduce((sum, s) => sum + s.secs, 0);
+
+  return {
+    id,
+    type: 'run',
+    icon: '🏃',
+    title,
+    time,
+    minutes: Math.round(total / 60),
+    effort: 'Easy pace: you should be able to talk in full sentences. Walk more if anything aches.',
+    note,
+    steps: [
+      { label: 'Warm up', text: 'Brisk walk, 5 min' },
+      { label: 'Intervals', text: `Run ${run} min, walk ${walk} min. Do it ${reps} times.` },
+      { label: 'Cool down', text: 'Easy walk, 5 min' }
+    ],
+    segments
+  };
+}
+
+function strengthSession({ rounds }) {
+  return {
+    id: 'strength',
+    type: 'circuit',
+    icon: '💪',
+    title: 'Bodyweight strength',
+    time: '7:00 AM',
+    minutes: rounds === 3 ? 20 : 25,
+    effort: 'Do every exercise once, rest 60 seconds, then go again.',
+    rounds,
+    restSecs: 60,
+    exercises: [
+      { name: 'Squats', reps: '10' },
+      { name: 'Push-ups', reps: '5 to 10', tip: 'Knees or an incline is fine' },
+      { name: 'Reverse lunges', reps: '8 each leg' },
+      { name: 'Plank', reps: '30 sec' },
+      { name: 'Glute bridges', reps: '10' }
+    ]
+  };
+}
+
+function mobilitySession() {
+  const stretches = [
+    { name: 'Standing forward fold', secs: 90 },
+    { name: 'Seated hamstring stretch', side: 'Left leg', secs: 60 },
+    { name: 'Seated hamstring stretch', side: 'Right leg', secs: 60 },
+    { name: 'Low lunge (hip flexor)', side: 'Left side', secs: 60 },
+    { name: 'Low lunge (hip flexor)', side: 'Right side', secs: 60 },
+    { name: 'Figure-four or pigeon', side: 'Left side', secs: 60 },
+    { name: 'Figure-four or pigeon', side: 'Right side', secs: 60 },
+    { name: 'Cat-cow', secs: 60 },
+    { name: "Child's pose", secs: 60 }
+  ];
+
+  return {
+    id: 'mobility',
+    type: 'stretch',
+    icon: '🧘',
+    title: '10-min mobility',
+    time: '8:30 PM',
+    minutes: 10,
+    effort: 'Gentle. Ease in and breathe, no bouncing.',
+    steps: [
+      { label: '1½ min', text: 'Standing forward fold (reach for your toes)' },
+      { label: '1 min each', text: 'Seated hamstring stretch' },
+      { label: '1 min each', text: 'Low lunge (hip flexor)' },
+      { label: '1 min each', text: 'Figure-four or pigeon' },
+      { label: '1 min each', text: "Cat-cow, then child's pose" }
+    ],
+    segments: stretches.map((s) => ({
+      kind: 'stretch',
+      label: s.name,
+      detail: s.side || '',
+      secs: s.secs
+    }))
+  };
+}
+
+function restSession() {
+  return {
+    id: 'rest',
+    type: 'rest',
+    icon: '😌',
+    title: 'Rest day',
+    time: '',
+    minutes: 0,
+    effort: 'Nothing scheduled. An easy walk is fine if you feel like moving.'
+  };
+}
+
+// ---------- the comeback plan (Dec 1 to Dec 27, 2026) ----------
+
+const COMEBACK_INTERVALS = {
+  1: { run: 1, walk: 1, reps: 8 },
+  2: { run: 2, walk: 1, reps: 7 },
+  3: { run: 3, walk: 1, reps: 5 },
+  4: { run: 5, walk: 1, reps: 3 }
+};
+
+export const PLANS = [
+  {
+    name: 'Comeback plan',
+    start: '2026-12-01',
+    end: '2026-12-27',
+    firstMonday: '2026-11-30',
+    weeks: 4,
+    sessionsFor(date, week) {
+      const day = date.getDay(); // Sun = 0 ... Sat = 6
+      const iv = COMEBACK_INTERVALS[week];
+      const sessions = [];
+
+      if (day === 2 || day === 4) {
+        sessions.push(runSession({ id: 'run', title: 'Easy run/walk', time: '7:00 AM', ...iv }));
+      } else if (day === 6) {
+        sessions.push(
+          runSession({
+            id: 'run',
+            title: 'Longer run/walk',
+            time: '8:00 AM',
+            ...iv,
+            reps: iv.reps + 1,
+            note: 'Feeling good? Add one more round before the cool down.'
+          })
+        );
+      } else if (day === 1 || day === 5) {
+        sessions.push(strengthSession({ rounds: week >= 3 ? 4 : 3 }));
+      } else {
+        sessions.push(restSession());
+      }
+
+      sessions.push(mobilitySession());
+      return sessions;
+    }
+  }
+];
+
+// Returns { plan, week } for a date, or null when no plan covers it.
+export function planFor(date) {
+  const key = toKey(date);
+  for (const plan of PLANS) {
+    if (key >= plan.start && key <= plan.end) {
+      const week = Math.floor(daysBetween(fromKey(plan.firstMonday), date) / 7) + 1;
+      return { plan, week };
+    }
+  }
+  return null;
+}
+
+// Returns the sessions for a date, or null when no plan covers it.
+export function sessionsFor(date) {
+  const found = planFor(date);
+  if (!found) return null;
+  return found.plan.sessionsFor(date, found.week);
+}

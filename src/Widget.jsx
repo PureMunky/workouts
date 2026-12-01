@@ -1,498 +1,400 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import './Widget.css';
+import { addDays, fromKey, planFor, sessionsFor, startOfWeek, toKey } from './plan';
+import { generateWorkout } from './randomizer';
+import { geocodeCity, getWeatherForecast, isGoodRunningWeather } from './weather';
+import SegmentTimer from './SegmentTimer';
 
-// Workout activities with metadata
-const activities = {
-  run: {
-    name: 'Run',
-    icon: '🏃',
-    easy: false,
-    type: 'cardio',
-    intensity: 'high',
-    muscleGroups: ['legs', 'cardio']
-  },
-  swim: {
-    name: 'Swim',
-    icon: '🏊',
-    easy: false,
-    seasonal: true,
-    type: 'cardio',
-    intensity: 'high',
-    muscleGroups: ['fullbody', 'cardio']
-  },
-  weights: {
-    name: 'Lift Weights',
-    icon: '🏋️',
-    easy: false,
-    type: 'strength',
-    intensity: 'high',
-    muscleGroups: ['fullbody', 'strength']
-  },
-  bag: {
-    name: 'Punching Bag',
-    icon: '🥊',
-    easy: false,
-    type: 'cardio',
-    intensity: 'high',
-    muscleGroups: ['arms', 'cardio']
-  },
-  yoga: {
-    name: 'Yoga',
-    icon: '🧘',
-    easy: true,
-    type: 'recovery',
-    intensity: 'low',
-    muscleGroups: ['flexibility']
-  },
-  tabletennis: {
-    name: 'Table Tennis',
-    icon: '🏓',
-    easy: true,
-    type: 'cardio',
-    intensity: 'low',
-    muscleGroups: ['arms', 'cardio']
+const STORAGE = 'workoutsWidget:';
+
+// ---------- storage (wrapped: storage can be blocked) ----------
+
+function load(key) {
+  try { return localStorage.getItem(STORAGE + key); } catch (e) { return null; }
+}
+function save(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(STORAGE + key);
+    else localStorage.setItem(STORAGE + key, value);
+  } catch (e) { /* ignore */ }
+}
+
+function loadDay(dateKey) {
+  try { return JSON.parse(load(`day:${dateKey}`)) || { done: {}, rounds: {} }; }
+  catch (e) { return { done: {}, rounds: {} }; }
+}
+
+// ---------- what to do on a date ----------
+
+function getDay(date) {
+  const planned = sessionsFor(date);
+  if (planned) return { sessions: planned, found: planFor(date) };
+
+  // No plan covers this date: fall back to the original randomizer.
+  const workout = generateWorkout(date, generateWorkout(addDays(date, -1)));
+  return {
+    found: null,
+    sessions: [{
+      id: 'free',
+      type: 'free',
+      icon: workout[0].icon,
+      title: workout.map((a) => a.name).join(' + '),
+      time: '',
+      minutes: 0,
+      effort: 'No plan covers this day, so this is a random pick. Go at whatever pace feels good.'
+    }]
+  };
+}
+
+const mainSession = (sessions) => sessions.find((s) => s.id !== 'mobility') || sessions[0];
+
+// ---------- formatting ----------
+
+const fmtLong = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+const fmtDay = (d) => d.toLocaleDateString('en-US', { weekday: 'narrow' });
+
+function sessionMeta(s) {
+  const parts = [];
+  if (s.time) parts.push(s.time);
+  if (s.minutes) parts.push(`about ${s.minutes} min`);
+  return parts.join(' · ');
+}
+
+// ---------- pieces ----------
+
+function WeatherChip({ forecast, hasLocation, onSetup }) {
+  if (!hasLocation) {
+    return (
+      <button className="workouts-widget-link" onClick={onSetup}>
+        Add your city to check the weather for this run
+      </button>
+    );
   }
-};
-
-// Simple seeded random number generator
-function seededRandom(seed) {
-  const x = Math.sin(seed) * 10000;
-  return x - Math.floor(x);
-}
-
-// Generate a seed from a date
-function dateSeed(date) {
-  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
-}
-
-// Check if it's summer (June, July, August)
-function isSummer(date) {
-  const month = date.getMonth();
-  return month >= 5 && month <= 7;
-}
-
-// Get available activities for a given date
-function getAvailableActivities(date) {
-  const summer = isSummer(date);
-  return Object.entries(activities).filter(([key, activity]) => {
-    if (activity.seasonal) {
-      return summer;
-    }
-    return true;
-  });
-}
-
-// Check if activity is suitable after previous day's workout
-function isActivitySuitable(activityKey, activity, previousWorkout) {
-  if (!previousWorkout || previousWorkout.length === 0) return true;
-
-  const prevPrimary = previousWorkout[0];
-
-  if (activity.type === 'strength' && activity.intensity === 'high' &&
-      prevPrimary.type === 'strength' && prevPrimary.intensity === 'high') {
-    return false;
-  }
-
-  if (activityKey === prevPrimary.key) {
-    return false;
-  }
-
-  if (activityKey === 'run' && prevPrimary.key === 'run') {
-    return false;
-  }
-
-  return true;
-}
-
-// Generate workout for a specific date with best practices
-function generateWorkout(date, previousWorkout = null) {
-  const availableActivities = getAvailableActivities(date);
-  const seed = dateSeed(date);
-
-  const rand1 = seededRandom(seed);
-  const rand2 = seededRandom(seed + 1);
-  const rand3 = seededRandom(seed + 2);
-
-  let suitableActivities = availableActivities.filter(([key, activity]) =>
-    isActivitySuitable(key, activity, previousWorkout)
+  const weather = isGoodRunningWeather(forecast);
+  if (!weather) return null;
+  return (
+    <div className={`workouts-widget-weather ${weather.good ? 'good' : 'bad'}`}>
+      {weather.good ? `🌤️ ${weather.reason}, fine to go outside` : `⚠️ ${weather.reason}, consider the treadmill`}
+    </div>
   );
-
-  if (suitableActivities.length === 0) {
-    suitableActivities = availableActivities;
-  }
-
-  const dayOfWeek = date.getDay();
-  if (dayOfWeek === 0) {
-    const recoveryActivities = suitableActivities.filter(([key, act]) =>
-      act.intensity === 'low'
-    );
-    if (recoveryActivities.length > 0) {
-      suitableActivities = recoveryActivities;
-    }
-  }
-
-  const primaryIndex = Math.floor(rand1 * suitableActivities.length);
-  const [primaryKey, primaryActivity] = suitableActivities[primaryIndex];
-
-  const selectedActivities = [{ key: primaryKey, ...primaryActivity }];
-
-  const secondaryChance = primaryActivity.intensity === 'high' ? 0.6 : 0.4;
-  const addSecondary = rand3 > secondaryChance;
-
-  if (addSecondary) {
-    let secondaryOptions;
-
-    if (primaryActivity.intensity === 'high') {
-      secondaryOptions = availableActivities.filter(([key, act]) =>
-        act.intensity === 'low' && key !== primaryKey
-      );
-    } else {
-      secondaryOptions = availableActivities.filter(([key, act]) =>
-        act.intensity === 'low' && key !== primaryKey
-      );
-    }
-
-    if (secondaryOptions.length > 0) {
-      const secondaryIndex = Math.floor(rand2 * secondaryOptions.length);
-      const [secondaryKey, secondaryActivity] = secondaryOptions[secondaryIndex];
-      selectedActivities.push({ key: secondaryKey, ...secondaryActivity });
-    }
-  }
-
-  return selectedActivities;
 }
 
-// Geocode city name to coordinates using Open-Meteo
-async function geocodeCity(cityName) {
-  try {
-    const response = await fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=en&format=json`
-    );
+function Circuit({ session, roundsDone, onRoundsChange }) {
+  const [restLeft, setRestLeft] = useState(null);
 
-    if (!response.ok) {
-      console.error('Geocoding API error:', response.status);
-      return null;
+  useEffect(() => {
+    if (restLeft === null) return undefined;
+    if (restLeft <= 0) {
+      try { if (navigator.vibrate) navigator.vibrate(250); } catch (e) { /* not supported */ }
+      setRestLeft(null);
+      return undefined;
     }
+    const t = setTimeout(() => setRestLeft(restLeft - 1), 1000);
+    return () => clearTimeout(t);
+  }, [restLeft]);
 
-    const data = await response.json();
-    if (data.results && data.results.length > 0) {
-      const result = data.results[0];
-      return {
-        lat: result.latitude,
-        lon: result.longitude,
-        name: result.name,
-        country: result.country
-      };
-    }
+  const allDone = roundsDone >= session.rounds;
 
-    return null;
-  } catch (error) {
-    console.error('Error geocoding city:', error);
-    return null;
-  }
+  return (
+    <div className="workouts-widget-circuit">
+      <ol className="workouts-widget-exercises">
+        {session.exercises.map((ex) => (
+          <li key={ex.name}>
+            <span className="workouts-widget-ex-name">
+              {ex.name}
+              {ex.tip && <span className="workouts-widget-ex-tip">{ex.tip}</span>}
+            </span>
+            <span className="workouts-widget-ex-reps">{ex.reps}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="workouts-widget-rounds-label">
+        {allDone ? 'All rounds done 🎉' : `Tap a round when you finish it (${roundsDone} of ${session.rounds})`}
+      </div>
+      <div className="workouts-widget-rounds">
+        {Array.from({ length: session.rounds }, (_, i) => {
+          const done = i < roundsDone;
+          return (
+            <button
+              key={i}
+              className={`workouts-widget-round ${done ? 'done' : ''}`}
+              aria-pressed={done}
+              onClick={() => {
+                const next = done ? i : i + 1;
+                onRoundsChange(next);
+                if (!done && next < session.rounds) setRestLeft(session.restSecs);
+                else setRestLeft(null);
+              }}
+            >
+              {done ? '✓' : `Round ${i + 1}`}
+            </button>
+          );
+        })}
+      </div>
+
+      {restLeft !== null && (
+        <div className="workouts-widget-rest">
+          <span>Rest <strong>{restLeft}s</strong>, then round {roundsDone + 1}</span>
+          <button className="workouts-widget-link" onClick={() => setRestLeft(null)}>Skip rest</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
-// Fetch weather forecast using Open-Meteo
-async function getWeatherForecast(lat, lon) {
-  if (!lat || !lon) return null;
+function SessionCard({ session, done, roundsDone, onDone, onRoundsChange, weather, featured }) {
+  const [timing, setTiming] = useState(false);
+  const [open, setOpen] = useState(featured || !done);
 
-  try {
-    const response = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max&temperature_unit=fahrenheit&windspeed_unit=mph&timezone=auto&forecast_days=7`
-    );
+  const finish = useCallback(() => onDone(true), [onDone]);
 
-    if (!response.ok) {
-      console.error('Weather API error:', response.status);
-      return null;
-    }
+  return (
+    <section className={`workouts-widget-card ${featured ? 'featured' : ''} ${done ? 'is-done' : ''}`}>
+      <header className="workouts-widget-card-head">
+        <span className="workouts-widget-card-icon" aria-hidden="true">{session.icon}</span>
+        <button
+          className="workouts-widget-card-title"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+        >
+          <span className="workouts-widget-card-name">{session.title}</span>
+          {sessionMeta(session) && <span className="workouts-widget-card-meta">{sessionMeta(session)}</span>}
+        </button>
+        {session.type !== 'rest' && (
+          <label className="workouts-widget-check">
+            <input type="checkbox" checked={done} onChange={(e) => onDone(e.target.checked)} />
+            <span>{done ? 'Done' : 'Done?'}</span>
+          </label>
+        )}
+      </header>
 
-    const data = await response.json();
+      {open && (
+        <div className="workouts-widget-card-body">
+          <p className="workouts-widget-effort">{session.effort}</p>
+          {weather}
 
-    const dailyForecasts = {};
-
-    data.daily.time.forEach((date, index) => {
-      const tempMax = data.daily.temperature_2m_max[index];
-      const tempMin = data.daily.temperature_2m_min[index];
-      const precipitation = data.daily.precipitation_sum[index];
-      const snowfall = data.daily.snowfall_sum[index];
-      const windMax = data.daily.windspeed_10m_max[index];
-
-      dailyForecasts[date] = {
-        temps: [(tempMax + tempMin) / 2],
-        tempMax: tempMax,
-        tempMin: tempMin,
-        rain: precipitation > 0.1,
-        snow: snowfall > 0.1,
-        wind: [windMax]
-      };
-    });
-
-    return dailyForecasts;
-  } catch (error) {
-    console.error('Error fetching weather:', error);
-    return null;
-  }
+          {timing && session.segments ? (
+            <SegmentTimer segments={session.segments} onComplete={finish} onClose={() => setTiming(false)} />
+          ) : (
+            <>
+              {session.steps && (
+                <ol className="workouts-widget-steps">
+                  {session.steps.map((step) => (
+                    <li key={step.label + step.text}>
+                      <span className="workouts-widget-step-label">{step.label}</span>
+                      <span className="workouts-widget-step-text">{step.text}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {session.type === 'circuit' && (
+                <Circuit session={session} roundsDone={roundsDone} onRoundsChange={onRoundsChange} />
+              )}
+              {session.note && <p className="workouts-widget-note">{session.note}</p>}
+              {session.segments && (
+                <button className="workouts-widget-btn workouts-widget-start" onClick={() => setTiming(true)}>
+                  ▶ Start guided timer
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
 }
 
-// Determine if weather is good for outdoor running
-function isGoodRunningWeather(forecast) {
-  if (!forecast) return null;
-
-  const avgTemp = forecast.temps.reduce((a, b) => a + b, 0) / forecast.temps.length;
-  const maxWind = Math.max(...forecast.wind);
-
-  if (avgTemp < 25 || avgTemp > 95) return { good: false, reason: `${Math.round(avgTemp)}°F - too extreme` };
-  if (forecast.snow) return { good: false, reason: 'Snow expected' };
-  if (forecast.rain) return { good: false, reason: 'Rain expected' };
-  if (maxWind > 25) return { good: false, reason: `High winds ${Math.round(maxWind)}mph` };
-
-  return { good: true, reason: `${Math.round(avgTemp)}°F - good conditions` };
-}
+// ---------- the widget ----------
 
 /**
  * Workout Widget Component
  * Exposed via Module Federation - loaded dynamically by dashboard
  */
-export default function Widget(props) {
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [workout, setWorkout] = useState([]);
-  const [upcomingWorkouts, setUpcomingWorkouts] = useState([]);
+export default function Widget() {
+  const [todayKey, setTodayKey] = useState(() => toKey(new Date()));
+  const [dateKey, setDateKey] = useState(todayKey);
+  const [dayState, setDayState] = useState(() => loadDay(dateKey));
   const [weatherCache, setWeatherCache] = useState({});
+  const [location, setLocation] = useState(() => load('weatherLocation') || '');
+  const [hasCoords, setHasCoords] = useState(() => Boolean(load('weatherLat') && load('weatherLon')));
   const [showSettings, setShowSettings] = useState(false);
-  const [location, setLocation] = useState('');
-  const [locationInput, setLocationInput] = useState('');
-  const [showSetupNotice, setShowSetupNotice] = useState(false);
+  const [locationInput, setLocationInput] = useState(location);
+  const [settingsMsg, setSettingsMsg] = useState('');
 
-  // Load weather settings from localStorage
+  const date = fromKey(dateKey);
+  const isToday = dateKey === todayKey;
+  const { sessions, found } = getDay(date);
+
+  // Roll over to the new day if the page is left open past midnight.
   useEffect(() => {
-    const savedLocation = localStorage.getItem('workoutsWidget:weatherLocation');
-    const savedLat = localStorage.getItem('workoutsWidget:weatherLat');
-    const savedLon = localStorage.getItem('workoutsWidget:weatherLon');
+    const check = () => {
+      const k = toKey(new Date());
+      if (k !== todayKey) {
+        if (dateKey === todayKey) setDateKey(k);
+        setTodayKey(k);
+      }
+    };
+    const t = setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [todayKey, dateKey]);
 
-    if (savedLocation) {
-      setLocation(savedLocation);
-      setLocationInput(savedLocation);
-    }
+  useEffect(() => { setDayState(loadDay(dateKey)); }, [dateKey]);
 
-    if (!savedLocation || !savedLat || !savedLon) {
-      setShowSetupNotice(true);
-    }
-
-    // Fetch weather forecast
-    if (savedLat && savedLon) {
-      getWeatherForecast(savedLat, savedLon).then(forecast => {
-        if (forecast) {
-          setWeatherCache(forecast);
-        }
-      });
+  useEffect(() => {
+    const lat = load('weatherLat');
+    const lon = load('weatherLon');
+    if (lat && lon) {
+      getWeatherForecast(lat, lon).then((f) => { if (f) setWeatherCache(f); });
     }
   }, []);
 
-  // Generate workouts when date or weather changes
-  useEffect(() => {
-    const previousDate = new Date(currentDate);
-    previousDate.setDate(currentDate.getDate() - 1);
-    const previousWorkout = generateWorkout(previousDate);
+  const updateDay = (change) => {
+    setDayState((prev) => {
+      const next = change(prev);
+      save(`day:${dateKey}`, JSON.stringify(next));
+      return next;
+    });
+  };
 
-    const todayWorkout = generateWorkout(currentDate, previousWorkout);
-    setWorkout(todayWorkout);
-
-    // Generate upcoming workouts
-    const upcoming = [];
-    let prevWorkout = todayWorkout;
-
-    for (let i = 1; i <= 6; i++) {
-      const futureDate = new Date(currentDate);
-      futureDate.setDate(currentDate.getDate() + i);
-
-      const futureWorkout = generateWorkout(futureDate, prevWorkout);
-      prevWorkout = futureWorkout;
-
-      upcoming.push({
-        date: futureDate,
-        workout: futureWorkout
-      });
-    }
-
-    setUpcomingWorkouts(upcoming);
-  }, [currentDate, weatherCache]);
+  const setDone = (id, value) => updateDay((d) => ({ ...d, done: { ...d.done, [id]: value } }));
+  const setRounds = (id, session, n) => updateDay((d) => ({
+    ...d,
+    rounds: { ...d.rounds, [id]: n },
+    done: { ...d.done, [id]: n >= session.rounds }
+  }));
 
   const handleSaveLocation = async () => {
     if (!locationInput.trim()) {
-      alert('Please enter a city name');
+      setSettingsMsg('Type a city name first.');
       return;
     }
-
+    setSettingsMsg('Looking it up...');
     const coords = await geocodeCity(locationInput);
     if (!coords) {
-      alert('Could not find that city. Please try another name or be more specific.');
+      setSettingsMsg("Couldn't find that city. Try just the city name.");
       return;
     }
-
-    localStorage.setItem('workoutsWidget:weatherLocation', locationInput);
-    localStorage.setItem('workoutsWidget:weatherLat', coords.lat);
-    localStorage.setItem('workoutsWidget:weatherLon', coords.lon);
-
+    save('weatherLocation', locationInput);
+    save('weatherLat', String(coords.lat));
+    save('weatherLon', String(coords.lon));
     setLocation(locationInput);
-    setShowSetupNotice(false);
-
-    // Fetch new weather forecast
+    setHasCoords(true);
+    setSettingsMsg(`Saved: ${coords.name}, ${coords.country}`);
     const forecast = await getWeatherForecast(coords.lat, coords.lon);
-    if (forecast) {
-      setWeatherCache(forecast);
-    }
-
-    alert(`Location set to ${coords.name}, ${coords.country}`);
+    if (forecast) setWeatherCache(forecast);
   };
 
   const handleClearLocation = () => {
-    localStorage.removeItem('workoutsWidget:weatherLocation');
-    localStorage.removeItem('workoutsWidget:weatherLat');
-    localStorage.removeItem('workoutsWidget:weatherLon');
-
+    save('weatherLocation', null);
+    save('weatherLat', null);
+    save('weatherLon', null);
     setLocation('');
     setLocationInput('');
-    setShowSetupNotice(true);
+    setHasCoords(false);
     setWeatherCache({});
+    setSettingsMsg('Location cleared.');
   };
 
-  const handleDateChange = () => {
-    const dateStr = prompt('Enter a date (YYYY-MM-DD):');
-    if (dateStr) {
-      const date = new Date(dateStr + 'T12:00:00');
-      if (!isNaN(date.getTime())) {
-        setCurrentDate(date);
-      } else {
-        alert('Invalid date format. Please use YYYY-MM-DD');
-      }
-    }
-  };
+  const weekStart = startOfWeek(date);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const featuredId = mainSession(sessions).id;
 
-  const handleRefresh = () => {
-    setCurrentDate(new Date());
-  };
-
-  const formatDate = (date) => {
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    return date.toLocaleDateString('en-US', options);
-  };
-
-  const formatPreviewDate = (date) => {
-    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  };
-
-  const getWeatherForDate = (date) => {
-    const dateKey = date.toISOString().split('T')[0];
-    return weatherCache[dateKey];
-  };
-
-  const renderWeatherIndicator = () => {
-    if (!workout.some(w => w.key === 'run')) return null;
-
-    const forecast = getWeatherForDate(currentDate);
-    const weather = isGoodRunningWeather(forecast);
-
-    if (!weather) return null;
-
-    const weatherClass = weather.good ? 'weather-good' : 'weather-bad';
-    const recommendation = weather.good ? '🌤️ Good for outdoor running!' : `⚠️ Consider treadmill: ${weather.reason}`;
-
-    return <div className={`workouts-widget-weather-indicator ${weatherClass}`}>{recommendation}</div>;
-  };
+  let kicker = 'Today';
+  if (dateKey < todayKey) kicker = 'Earlier';
+  else if (dateKey > todayKey) kicker = 'Coming up';
 
   return (
     <div className="workouts-widget">
-      <button
-        className="workouts-widget-settings-toggle"
-        onClick={() => setShowSettings(!showSettings)}
-        title="Settings"
-      >
-        ⚙️
-      </button>
-
-      <h1 className="workouts-widget-title">Daily Workout</h1>
-      <div className="workouts-widget-date">{formatDate(currentDate)}</div>
-
-      {showSetupNotice && (
-        <div className="workouts-widget-setup-notice">
-          To enable weather-based running recommendations, enter your city name below. No API key needed - using free Open-Meteo weather service!
+      <div className="workouts-widget-top">
+        <button className="workouts-widget-nav" onClick={() => setDateKey(toKey(addDays(date, -1)))} aria-label="Previous day">‹</button>
+        <div className="workouts-widget-heading">
+          <div className="workouts-widget-kicker">{kicker}</div>
+          <h1 className="workouts-widget-date">{fmtLong(date)}</h1>
+          <div className="workouts-widget-plan">
+            {found ? `${found.plan.name} · week ${found.week} of ${found.plan.weeks}` : 'No plan for this day'}
+          </div>
         </div>
-      )}
-
-      <div className="workouts-widget-workout-display">
-        <div className="workouts-widget-activity-icon">{workout[0]?.icon}</div>
-        <div className="workouts-widget-activities">
-          {workout.map((activity, index) => (
-            <div key={index} className="workouts-widget-activity">{activity.name}</div>
-          ))}
-        </div>
-        {renderWeatherIndicator()}
+        <button className="workouts-widget-nav" onClick={() => setDateKey(toKey(addDays(date, 1)))} aria-label="Next day">›</button>
       </div>
 
-      <div className="workouts-widget-preview-section">
-        <h2 className="workouts-widget-preview-title">Coming Up This Week</h2>
-        <div className="workouts-widget-preview-list">
-          {upcomingWorkouts.map((item, index) => {
-            const hasRun = item.workout.some(w => w.key === 'run');
-            const forecast = getWeatherForDate(item.date);
-            const weather = hasRun ? isGoodRunningWeather(forecast) : null;
+      {!isToday && (
+        <button className="workouts-widget-link workouts-widget-back" onClick={() => setDateKey(todayKey)}>
+          ← Back to today
+        </button>
+      )}
 
-            return (
-              <div key={index} className="workouts-widget-preview-item">
-                <div className="workouts-widget-preview-date">
-                  {formatPreviewDate(item.date)}
-                  {weather && (
-                    <div className={`workouts-widget-preview-weather ${weather.good ? 'good' : 'bad'}`}>
-                      {weather.good ? '✓ Outdoor' : '⚠ Treadmill'}
-                    </div>
-                  )}
-                </div>
-                <div className="workouts-widget-preview-activities">
-                  {item.workout.map((activity, actIndex) => (
-                    <div key={actIndex} className="workouts-widget-preview-activity-row">
-                      <span className="workouts-widget-preview-icon">{activity.icon}</span>
-                      <span className="workouts-widget-preview-activity">{activity.name}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      <div className="workouts-widget-sessions">
+        {sessions.map((s) => (
+          <SessionCard
+            key={`${dateKey}-${s.id}`}
+            session={s}
+            featured={s.id === featuredId}
+            done={Boolean(dayState.done[s.id])}
+            roundsDone={dayState.rounds[s.id] || 0}
+            onDone={(v) => setDone(s.id, v)}
+            onRoundsChange={(n) => setRounds(s.id, s, n)}
+            weather={s.type === 'run' ? (
+              <WeatherChip
+                forecast={weatherCache[dateKey]}
+                hasLocation={hasCoords}
+                onSetup={() => setShowSettings(true)}
+              />
+            ) : null}
+          />
+        ))}
+      </div>
+
+      <nav className="workouts-widget-week" aria-label="This week">
+        {week.map((d) => {
+          const k = toKey(d);
+          const main = mainSession(getDay(d).sessions);
+          const saved = k === dateKey ? dayState : loadDay(k);
+          const didMain = Boolean(saved.done[main.id]);
+          return (
+            <button
+              key={k}
+              className={`workouts-widget-day ${k === dateKey ? 'selected' : ''} ${k === todayKey ? 'today' : ''}`}
+              onClick={() => setDateKey(k)}
+              title={`${fmtLong(d)}: ${main.title}`}
+            >
+              <span className="workouts-widget-day-letter">{fmtDay(d)}</span>
+              <span className="workouts-widget-day-icon" aria-hidden="true">{main.icon}</span>
+              <span className="workouts-widget-day-num">{d.getDate()}</span>
+              <span className={`workouts-widget-day-dot ${didMain ? 'on' : ''}`} />
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="workouts-widget-footer">
+        <button className="workouts-widget-link" onClick={() => setShowSettings(!showSettings)}>
+          {showSettings ? 'Hide settings' : `⚙️ Weather location${location ? `: ${location}` : ''}`}
+        </button>
       </div>
 
       {showSettings && (
-        <div className="workouts-widget-settings-panel">
-          <div className="workouts-widget-settings-section">
-            <h3>Weather Settings</h3>
-            <div className="workouts-widget-settings-row">
-              <label>Your City:</label>
-              <input
-                type="text"
-                value={locationInput}
-                onChange={(e) => setLocationInput(e.target.value)}
-                placeholder="e.g., London, New York, Tokyo"
-              />
-            </div>
-            <div className="workouts-widget-settings-row">
-              <button onClick={handleSaveLocation}>Save Location</button>
-              <button onClick={handleClearLocation}>Clear Location</button>
-            </div>
+        <div className="workouts-widget-settings">
+          <label htmlFor="workouts-widget-city">Your city (for run-day weather)</label>
+          <input
+            id="workouts-widget-city"
+            type="text"
+            value={locationInput}
+            onChange={(e) => setLocationInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleSaveLocation(); }}
+            placeholder="e.g. Chicago"
+          />
+          <div className="workouts-widget-settings-row">
+            <button className="workouts-widget-btn" onClick={handleSaveLocation}>Save</button>
+            {location && (
+              <button className="workouts-widget-btn workouts-widget-btn-quiet" onClick={handleClearLocation}>Clear</button>
+            )}
           </div>
-
-          <div className="workouts-widget-controls">
-            <button onClick={handleDateChange}>Pick Different Date</button>
-            <button onClick={handleRefresh}>Refresh</button>
-          </div>
-
-          <div className="workouts-widget-info">
-            <strong>Workout Best Practices Applied:</strong><br />
-            • No high-intensity strength training on consecutive days<br />
-            • Same workout never repeats two days in a row<br />
-            • Sundays are recovery days (yoga or table tennis)<br />
-            • Recovery activities often paired with intense workouts<br />
-            • Workouts adapt based on previous day's activity
-          </div>
+          {settingsMsg && <div className="workouts-widget-settings-msg">{settingsMsg}</div>}
         </div>
       )}
     </div>

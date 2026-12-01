@@ -1,32 +1,35 @@
-# Daily Workout Randomizer Widget
+# Daily Workout Widget
 
-A React widget that generates randomized daily workouts based on best fitness practices and weather conditions. Compatible with micro-frontend dashboards using Module Federation.
+A React widget that shows **what to do today**, step by step. It follows a dated
+training plan (`src/plan.js`) and falls back to the original seeded randomizer on
+days no plan covers. Compatible with micro-frontend dashboards using Module Federation.
 
 ## Features
 
-- **Smart Workout Generation**: Uses seeded randomization to ensure consistent workouts for each date
-- **Best Practice Rules**:
-  - No high-intensity strength training on consecutive days
-  - Same workout never repeats two days in a row
-  - Sundays are recovery days (yoga or table tennis)
-  - Recovery activities often paired with intense workouts
-  - Workouts adapt based on previous day's activity
-- **Weather Integration**: Fetches 7-day weather forecast to recommend outdoor vs indoor running
-- **Weekly Preview**: Shows upcoming workouts for the next 6 days
-- **Seasonal Workouts**: Swimming only available during summer months (June-August)
-- **Standalone & Embeddable**: Works both as a standalone app and as a micro-frontend widget
+- **One screen for today**: today's main session in a highlighted card, with the
+  time, roughly how long it takes, how hard to go, and numbered steps
+- **Guided timer** for runs and stretching: shows what to do now, the countdown,
+  what's next and the round you're on, and beeps/vibrates at each change
+  (keeps the screen awake where the browser allows)
+- **Strength rounds**: the exercise list once, then tap each round as you finish
+  it; a 60-second rest countdown starts automatically
+- **Mark done**: each session has a Done checkbox; progress is saved per day in
+  `localStorage`, and the week strip shows a green dot on days you did
+- **Week strip**: Mon to Sun at the bottom, tap a day to see it; arrows step day by day
+- **Weather**: on run days, a quick "fine to go outside" or "consider the treadmill"
+  note once you add your city (free Open-Meteo API, no key)
 
-## Workout Types
+## Changing the plan
 
-### High-Intensity Activities
-- 🏃 **Run** - Cardio (legs)
-- 🏊 **Swim** - Full-body cardio (summer only)
-- 🏋️ **Lift Weights** - Full-body strength training
-- 🥊 **Punching Bag** - Arms and cardio
+Plans live in `src/plan.js` as a list of `PLANS`, each with a `start`/`end`
+date and a `sessionsFor(date, week)` function. Add a new block by adding a
+plan to the list. Dates outside every plan use the randomizer in
+`src/randomizer.js`.
 
-### Recovery Activities
-- 🧘 **Yoga** - Flexibility and recovery
-- 🏓 **Table Tennis** - Light cardio and coordination
+### Randomizer activities (off-plan days)
+
+- 🏃 Run, 🏊 Swim (summer only), 🏋️ Lift Weights, 🥊 Punching Bag
+- 🧘 Yoga, 🏓 Table Tennis (recovery)
 
 ## Development
 
@@ -112,9 +115,9 @@ Once deployed, add the widget to your dashboard configuration:
 
 ### Setting Your Location
 
-1. Click the ⚙️ settings icon
+1. Tap "⚙️ Weather location" under the week strip
 2. Enter your city name (e.g., "London", "New York", "Tokyo")
-3. Click "Save Location"
+3. Tap "Save"
 4. Weather forecasts will be fetched for the next 7 days
 
 **Note**: Uses the free Open-Meteo API - no API key required!
@@ -151,6 +154,10 @@ workouts/
 │       └── deploy.yml          # GitHub Actions deployment
 ├── src/
 │   ├── Widget.jsx              # Main widget (exposed via Module Federation)
+│   ├── plan.js                 # Training plan(s) by date
+│   ├── SegmentTimer.jsx        # Guided step-by-step timer
+│   ├── randomizer.js           # Original randomizer, for off-plan days
+│   ├── weather.js              # Open-Meteo weather helpers
 │   ├── Widget.css              # Scoped widget styles
 │   ├── App.jsx                 # Standalone wrapper for development
 │   ├── App.css                 # Standalone app styles
@@ -169,6 +176,7 @@ The widget uses `localStorage` to persist:
 - `workoutsWidget:weatherLocation` - User's city name
 - `workoutsWidget:weatherLat` - Latitude for weather API
 - `workoutsWidget:weatherLon` - Longitude for weather API
+- `workoutsWidget:day:YYYY-MM-DD` - What you marked done that day
 
 All storage keys are prefixed with `workoutsWidget:` to avoid conflicts.
 

@@ -138,11 +138,13 @@ function restSession() {
 
 // ---------- the comeback plan (Dec 1 to Dec 27, 2026) ----------
 
+// Week 1 is repeated in week 2 (Dec 8-12). Run 5 / walk 1 x 3 moves to
+// the next block after Dec 27.
 const COMEBACK_INTERVALS = {
   1: { run: 1, walk: 1, reps: 8 },
-  2: { run: 2, walk: 1, reps: 7 },
-  3: { run: 3, walk: 1, reps: 5 },
-  4: { run: 5, walk: 1, reps: 3 }
+  2: { run: 1, walk: 1, reps: 8 },
+  3: { run: 2, walk: 1, reps: 7 },
+  4: { run: 3, walk: 1, reps: 5 }
 };
 
 export const PLANS = [

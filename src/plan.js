@@ -138,13 +138,14 @@ function restSession() {
 
 // ---------- the comeback plan (Dec 1 to Dec 27, 2026) ----------
 
-// Week 1 is repeated in week 2 (Dec 8-12). Run 5 / walk 1 x 3 moves to
-// the next block after Dec 27.
+// Restarted twice: weeks 1-3 are all run 1 / walk 1 (Dec 15-19 is the
+// restart), then run 2 / walk 1 for Dec 22-26. Run 3/1 and 5/1 move to the
+// next block after Dec 27.
 const COMEBACK_INTERVALS = {
   1: { run: 1, walk: 1, reps: 8 },
   2: { run: 1, walk: 1, reps: 8 },
-  3: { run: 2, walk: 1, reps: 7 },
-  4: { run: 3, walk: 1, reps: 5 }
+  3: { run: 1, walk: 1, reps: 8 },
+  4: { run: 2, walk: 1, reps: 7 }
 };
 
 export const PLANS = [
@@ -166,14 +167,14 @@ export const PLANS = [
           runSession({
             id: 'run',
             title: 'Longer run/walk',
-            time: '8:00 AM',
+            time: '7:00 AM',
             ...iv,
             reps: iv.reps + 1,
             note: 'Feeling good? Add one more round before the cool down.'
           })
         );
       } else if (day === 1 || day === 5) {
-        sessions.push(strengthSession({ rounds: week >= 3 ? 4 : 3 }));
+        sessions.push(strengthSession({ rounds: 3 }));
       } else {
         sessions.push(restSession());
       }

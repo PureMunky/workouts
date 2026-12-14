@@ -72,7 +72,7 @@ function strengthSession({ rounds }) {
     type: 'circuit',
     icon: '💪',
     title: 'Bodyweight strength',
-    time: '7:00 AM',
+    time: '8:00 AM',
     minutes: rounds === 3 ? 20 : 25,
     effort: 'Do every exercise once, rest 60 seconds, then go again.',
     rounds,
@@ -161,13 +161,13 @@ export const PLANS = [
       const sessions = [];
 
       if (day === 2 || day === 4) {
-        sessions.push(runSession({ id: 'run', title: 'Easy run/walk', time: '7:00 AM', ...iv }));
+        sessions.push(runSession({ id: 'run', title: 'Easy run/walk', time: '8:00 AM', ...iv }));
       } else if (day === 6) {
         sessions.push(
           runSession({
             id: 'run',
             title: 'Longer run/walk',
-            time: '7:00 AM',
+            time: '8:00 AM',
             ...iv,
             reps: iv.reps + 1,
             note: 'Feeling good? Add one more round before the cool down.'

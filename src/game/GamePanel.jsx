@@ -1,0 +1,189 @@
+import { addDays, fromKey, toKey } from '../plan.js';
+import { mountainName } from './engine.js';
+import {
+  CAMP_EVERY, CHECK_URL, CLIMB, FREE_CLIMBS, MAKE_UP_DAYS, PEAK, SETUP_URL, STALE_HOURS, WIN_BACK
+} from './rules.js';
+import Scene from './Scene';
+import './Game.css';
+
+const feet = (n) => `${Math.abs(n).toLocaleString('en-US')} ft`;
+const signed = (n) => `${n < 0 ? '−' : '+'}${feet(n)}`;
+const weekday = (key) => fromKey(key).toLocaleDateString('en-US', { weekday: 'long' });
+const shortDate = (key) => fromKey(key).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const steps = (n) => `${n} step${n === 1 ? '' : 's'}`;
+
+// The one line that says what this day means in the game.
+export function dayLine({ game, loaded, dateKey, todayKey, sessions, planned, doneHere }) {
+  if (!loaded && game.status === 'unconnected') return null;
+  if (game.status === 'unconnected') return { tone: 'quiet', text: 'The Slouch is asleep until Garmin is connected.' };
+  if (game.status === 'before') return { tone: 'quiet', text: `The climb starts ${shortDate(game.firstDay)}. Nothing counts before then.` };
+  if (dateKey < game.firstDay) return { tone: 'quiet', text: 'From before the climb. It never counts against you.' };
+
+  const main = sessions.find((s) => s.id !== 'mobility' && s.type !== 'rest');
+  if (dateKey > todayKey) {
+    return main && planned
+      ? { tone: 'quiet', text: `Worth ${signed(CLIMB.main)} on the day.` }
+      : { tone: 'quiet', text: 'Nothing to lose on this day.' };
+  }
+
+  const day = game.days[dateKey] || {};
+  if (day.makesUpFor) return { tone: 'good', text: `Garmin saw it. That makes up for ${weekday(day.makesUpFor)}.` };
+  switch (day.main) {
+    case 'done': return { tone: 'good', text: `Garmin saw it. ${signed(CLIMB.main)}` };
+    case 'madeup': return { tone: 'good', text: `Made up on ${weekday(day.madeUpOn)}. ${signed(CLIMB.madeUp)}` };
+    case 'missed': return {
+      tone: 'bad',
+      text: day.undoBy ? `Missed. Do it by ${day.undoBy === todayKey ? 'tonight' : weekday(day.undoBy)} to undo it.` : `Missed. ${signed(CLIMB.missedMain)}`
+    };
+    case 'sheltered': return { tone: 'quiet', text: 'In the shelter. Nothing is lost on this day.' };
+    case 'extra': return { tone: 'quiet', text: 'Garmin saw it. Rest days don’t score, so rest easy.' };
+    case 'pending': return doneHere
+      ? { tone: 'quiet', text: 'Marked done. Waiting for Garmin to confirm it.' }
+      : { tone: 'play', text: dateKey === todayKey ? `Do it: ${signed(CLIMB.main)}. Skip it: the Slouch ${game.lead > 1 ? 'gains a step' : 'catches you'}.` : 'Waiting for the next Garmin check.' };
+    default: return planned
+      ? { tone: 'quiet', text: 'Rest day. The Slouch rests too.' }
+      : { tone: 'play', text: `No plan, nothing to lose. Any workout is ${signed(CLIMB.main)}.` };
+  }
+}
+
+export function GameBar({ line, game, onOpen }) {
+  if (!line) return null;
+  return (
+    <button className={`workouts-widget-game-bar ${line.tone}`} onClick={onOpen}>
+      <span className="workouts-widget-game-bar-text">{line.text}</span>
+      {game.status === 'live' && (
+        <span className="workouts-widget-game-bar-stats">
+          ⛰️ {feet(game.height)} · 🐾 {steps(game.lead)} behind you{game.streak > 1 ? ` · 🔥 ${game.streak} in a row` : ''}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function GameNews({ news, onClose }) {
+  if (!news) return null;
+  const caught = news.events.some((e) => e.type === 'caught');
+  const list = news.events.filter((e) => e.type !== 'miss').slice(-3);
+  if (!list.length && !news.feet) return null;
+  return (
+    <div className={`workouts-widget-game-news ${caught ? 'caught' : ''}`} role="status">
+      <div>
+        <strong>{news.feet ? `${signed(news.feet)} since last time` : 'Since last time'}</strong>
+        {list.map((e, i) => <div key={i}>{e.text}</div>)}
+      </div>
+      <button onClick={onClose} aria-label="Close this news">×</button>
+    </div>
+  );
+}
+
+function checkedText(checkedAt) {
+  const time = checkedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const key = toKey(checkedAt);
+  const now = new Date();
+  if (key === toKey(now)) return `Garmin was checked today at ${time}.`;
+  if (key === toKey(addDays(now, -1))) return `Garmin was checked yesterday at ${time}.`;
+  return `Garmin was last checked ${shortDate(key)}.`;
+}
+
+export default function GamePanel({ game, checkedAt, dateKey, todayKey, sheltered, onShelter, panelRef }) {
+  const live = game.status === 'live';
+  const toCamp = CAMP_EVERY - (game.height % CAMP_EVERY);
+  const stale = live && checkedAt && Date.now() - checkedAt.getTime() > STALE_HOURS * 3600000;
+  const { week } = game;
+  const day = game.days[dateKey] || {};
+  const allDone = ![day.main, day.mobility].some((s) => s && s !== 'done' && s !== 'madeup' && s !== 'extra');
+  const canShelter = live && !(dateKey <= todayKey && allDone) && dateKey >= game.firstDay && dateKey >= toKey(addDays(fromKey(todayKey), -2)) &&
+    dateKey <= toKey(addDays(fromKey(todayKey), 14));
+  const label = live
+    ? `You are at ${feet(game.onMountain)} on ${mountainName(game.mountain)}, with the Slouch ${steps(game.lead)} behind you.`
+    : 'You at the foot of the mountain. The Slouch is asleep behind you.';
+
+  return (
+    <section className="workouts-widget-game" ref={panelRef} aria-label="The climb">
+      <Scene game={game} asleep={!live || sheltered} label={label} />
+
+      <div className="workouts-widget-game-body">
+        <div className="workouts-widget-game-title">
+          <h2>{mountainName(game.mountain)}</h2>
+          {game.summits > 0 && <span>🚩 {game.summits} climbed</span>}
+        </div>
+
+        {live ? (
+          <>
+            <p className="workouts-widget-game-height"><strong>{feet(game.onMountain)}</strong> of {feet(PEAK)}</p>
+            <div className="workouts-widget-game-meter"><div style={{ width: `${(game.onMountain / PEAK) * 100}%` }} /></div>
+            <p className="workouts-widget-game-small">
+              {feet(toCamp)} to the {(game.height + toCamp) % PEAK === 0 ? 'summit' : 'next camp'}. You can’t fall below {game.camp % PEAK ? `the camp at ${feet(game.camp % PEAK)}` : game.summits ? 'this base camp' : 'base camp'}.
+            </p>
+
+            {week.need > 0 && (
+              <div className="workouts-widget-game-row">
+                <span>{week.earned ? 'This week’s gear is yours' : `${week.need - week.done} more for new gear this week`}</span>
+                <span className="workouts-widget-game-pips" aria-hidden="true">
+                  {Array.from({ length: week.planned }, (_, i) => <i key={i} className={i < week.done ? 'on' : i < week.need ? 'need' : ''} />)}
+                </span>
+              </div>
+            )}
+
+            <h3>Your pack</h3>
+            {game.gear.length || game.stolen.length ? (
+              <ul className="workouts-widget-game-gear">
+                {game.gear.map((g) => <li key={g.id}><span aria-hidden="true">{g.icon}</span>{g.name}</li>)}
+                {game.stolen.map((g) => <li key={g.id} className="stolen"><span aria-hidden="true">{g.icon}</span>{g.name}, stolen</li>)}
+              </ul>
+            ) : <p className="workouts-widget-game-small">Empty for now. A good week earns the first piece of gear.</p>}
+            {game.stolen.length > 0 && (
+              <p className="workouts-widget-game-small">Do {game.winBackLeft} session{game.winBackLeft === 1 ? '' : 's'} in a row to win back your {game.stolen[game.stolen.length - 1].name.toLowerCase()}.</p>
+            )}
+
+            {game.events.length > 0 && (
+              <>
+                <h3>Trail log</h3>
+                <ol className="workouts-widget-game-log">
+                  {game.events.slice(-5).reverse().map((e, i) => (
+                    <li key={i} className={e.type}><time>{shortDate(e.date)}</time>{e.text}</li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </>
+        ) : (
+          <p className="workouts-widget-game-small">
+            {game.status === 'before'
+              ? `The climb starts ${shortDate(game.firstDay)}.`
+              : <>The climb starts once Garmin is connected. <a href={SETUP_URL} target="_blank" rel="noreferrer">See how</a></>}
+          </p>
+        )}
+
+        {canShelter && (
+          <button className="workouts-widget-game-shelter" aria-pressed={sheltered} onClick={onShelter}>
+            {sheltered
+              ? `⛺ Leave the shelter ${dateKey === todayKey ? 'today' : `on ${weekday(dateKey)}`}`
+              : `⛺ Sick, hurt or travelling ${dateKey === todayKey ? 'today' : `on ${weekday(dateKey)}`}?`}
+          </button>
+        )}
+
+        <details className="workouts-widget-game-rules">
+          <summary>How the climb works</summary>
+          <ul>
+            <li><b>Do the day’s session:</b> {signed(CLIMB.main)} and the Slouch falls back a step. Mobility is {signed(CLIMB.mobility)}.</li>
+            <li><b>Miss it:</b> {signed(CLIMB.missedMain)} and the Slouch gains a step. A missed mobility is {signed(CLIMB.missedMobility)}.</li>
+            <li><b>Get caught:</b> you slide to your last camp and it takes your newest gear. Win it back with {WIN_BACK} sessions in a row.</li>
+            <li><b>Undo a miss:</b> do it within {MAKE_UP_DAYS} days for {signed(CLIMB.madeUp)} and no penalty.</li>
+            <li><b>Proof:</b> only Garmin counts, not the Done box. Any workout of 10 minutes or more does for the day’s session, and 5 minutes of yoga or stretching for mobility.</li>
+            <li><b>Rest:</b> rest days are free and extra workouts don’t score. With no plan, up to {FREE_CLIMBS} workouts a week do.</li>
+            <li><b>Shelter:</b> days you were sick, hurt or travelling cost nothing. They are saved on this phone only.</li>
+          </ul>
+        </details>
+
+        {live && checkedAt && (
+          <p className={`workouts-widget-game-small ${stale ? 'stale' : ''}`}>
+            {checkedText(checkedAt)} {stale ? 'Nothing more counts as missed until it is checked again. ' : ''}
+            <a href={CHECK_URL} target="_blank" rel="noreferrer">Check now</a>
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+

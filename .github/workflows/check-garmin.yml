@@ -1,0 +1,61 @@
+name: Check Garmin
+
+# Reads finished workouts from Garmin and saves "done" by date for the game.
+# Does nothing until the GARMIN_API_KEY secret exists. See README.
+
+on:
+  schedule:
+    # UTC. In Ohio: about 9:17 AM, 1:17 PM and 9:17 PM (an hour later in summer).
+    - cron: '17 2,14,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: check-garmin
+  cancel-in-progress: false
+
+env:
+  TZ: America/New_York
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Get the earlier results
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          if git ls-remote --exit-code --heads origin game-data > /dev/null; then
+            git fetch --depth 1 origin game-data
+            git show FETCH_HEAD:results.json > "$RUNNER_TEMP/previous.json"
+          fi
+
+      - name: Check Garmin
+        env:
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+        run: node scripts/check-garmin.mjs "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/out/results.json"
+
+      - name: Save the results
+        # One commit, replaced each time, on a branch of its own: no history
+        # piles up and the site is not rebuilt.
+        run: |
+          cd "$RUNNER_TEMP/out"
+          [ -f results.json ] || exit 0
+          git init -q -b game-data
+          git add results.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m 'Latest game results'
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push -q -f "https://github.com/$GITHUB_REPOSITORY.git" game-data
+        env:
+          GH_TOKEN: ${{ github.token }}

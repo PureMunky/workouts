@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './Widget.css';
 import { addDays, fromKey, planFor, sessionsFor, startOfWeek, toKey } from './plan';
 import { generateWorkout } from './randomizer';
 import { geocodeCity, getWeatherForecast, isGoodRunningWeather } from './weather';
 import SegmentTimer from './SegmentTimer';
+import GamePanel, { dayLine, GameBar, GameNews } from './game/GamePanel';
+import useGame from './game/useGame';
 
 const STORAGE = 'workoutsWidget:';
 
@@ -143,7 +145,7 @@ function Circuit({ session, roundsDone, onRoundsChange }) {
   );
 }
 
-function SessionCard({ session, done, roundsDone, onDone, onRoundsChange, weather, featured }) {
+function SessionCard({ session, done, confirmed, roundsDone, onDone, onRoundsChange, weather, featured }) {
   const [timing, setTiming] = useState(false);
   const [open, setOpen] = useState(featured || !done);
 
@@ -161,7 +163,13 @@ function SessionCard({ session, done, roundsDone, onDone, onRoundsChange, weathe
           <span className="workouts-widget-card-name">{session.title}</span>
           {sessionMeta(session) && <span className="workouts-widget-card-meta">{sessionMeta(session)}</span>}
         </button>
-        {session.type !== 'rest' && (
+        {confirmed && (
+          <span className="workouts-widget-check">
+            <span className="workouts-widget-confirmed" aria-hidden="true">✓</span>
+            <span>On Garmin</span>
+          </span>
+        )}
+        {session.type !== 'rest' && !confirmed && (
           <label className="workouts-widget-check">
             <input type="checkbox" checked={done} onChange={(e) => onDone(e.target.checked)} />
             <span>{done ? 'Done' : 'Done?'}</span>
@@ -221,6 +229,8 @@ export default function Widget() {
   const [showSettings, setShowSettings] = useState(false);
   const [locationInput, setLocationInput] = useState(location);
   const [settingsMsg, setSettingsMsg] = useState('');
+  const { game, loaded, checkedAt, shelters, toggleShelter, news, clearNews } = useGame(todayKey);
+  const gameRef = useRef(null);
 
   const date = fromKey(dateKey);
   const isToday = dateKey === todayKey;
@@ -303,6 +313,25 @@ export default function Widget() {
   const weekStart = startOfWeek(date);
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const featuredId = mainSession(sessions).id;
+  const gameLine = dayLine({
+    game, loaded, dateKey, todayKey, sessions, planned: Boolean(found), doneHere: Boolean(dayState.done[featuredId])
+  });
+
+  // A workout Garmin has seen ticks its own box.
+  const onGarmin = (id) => {
+    const day = game.days[dateKey] || {};
+    return (id === 'mobility' ? day.mobility : day.main) === 'done';
+  };
+
+  // The week strip shows what Garmin confirmed once the game is running, and
+  // the Done box until then.
+  const dayMark = (key, doneHere) => {
+    const main = (game.days[key] || {}).main;
+    if (main === 'done' || main === 'madeup') return 'on';
+    if (main === 'missed' || main === 'sheltered') return main;
+    if (main === 'pending') return doneHere ? 'waiting' : '';
+    return doneHere ? 'on' : '';
+  };
 
   let kicker = 'Today';
   if (dateKey < todayKey) kicker = 'Earlier';
@@ -328,13 +357,21 @@ export default function Widget() {
         </button>
       )}
 
+      <GameNews news={news} onClose={clearNews} />
+      <GameBar
+        line={gameLine}
+        game={game}
+        onOpen={() => { if (gameRef.current) gameRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+      />
+
       <div className="workouts-widget-sessions">
         {sessions.map((s) => (
           <SessionCard
             key={`${dateKey}-${s.id}`}
             session={s}
             featured={s.id === featuredId}
-            done={Boolean(dayState.done[s.id])}
+            done={Boolean(dayState.done[s.id]) || onGarmin(s.id)}
+            confirmed={onGarmin(s.id)}
             roundsDone={dayState.rounds[s.id] || 0}
             onDone={(v) => setDone(s.id, v)}
             onRoundsChange={(n) => setRounds(s.id, s, n)}
@@ -365,11 +402,23 @@ export default function Widget() {
               <span className="workouts-widget-day-letter">{fmtDay(d)}</span>
               <span className="workouts-widget-day-icon" aria-hidden="true">{main.icon}</span>
               <span className="workouts-widget-day-num">{d.getDate()}</span>
-              <span className={`workouts-widget-day-dot ${didMain ? 'on' : ''}`} />
+              <span className={`workouts-widget-day-dot ${dayMark(k, didMain)}`} />
             </button>
           );
         })}
       </nav>
+
+      {(loaded || game.status !== 'unconnected') && (
+        <GamePanel
+          game={game}
+          checkedAt={checkedAt}
+          dateKey={dateKey}
+          todayKey={todayKey}
+          sheltered={shelters.includes(dateKey)}
+          onShelter={() => toggleShelter(dateKey)}
+          panelRef={gameRef}
+        />
+      )}
 
       <div className="workouts-widget-footer">
         <button className="workouts-widget-link" onClick={() => setShowSettings(!showSettings)}>

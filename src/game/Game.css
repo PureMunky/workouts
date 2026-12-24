@@ -1,0 +1,100 @@
+/* The climb. Classes start with workouts-widget-game- */
+.workouts-widget-game-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #1b2354;
+  color: #fff;
+  text-align: left;
+}
+.workouts-widget-game-bar.good { background: #1f6b3a; }
+.workouts-widget-game-bar.bad { background: #a3203a; }
+.workouts-widget-game-bar.quiet { background: #ecebf9; color: #2b2150; }
+.workouts-widget-game-bar-text { font-weight: 700; }
+.workouts-widget-game-bar-stats { font-size: 0.85em; opacity: 0.9; }
+
+.workouts-widget-game-news {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 6px 10px 14px;
+  border-radius: 14px;
+  background: #fff1c9;
+  color: #3d2c00;
+  font-size: 0.95em;
+}
+.workouts-widget-game-news.caught { background: #ffd9df; color: #5a0a1b; }
+.workouts-widget-game-news button {
+  flex: 0 0 44px;
+  height: 44px;
+  margin: -8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.workouts-widget-game { margin-top: 18px; border-radius: 18px; overflow: hidden; background: #171f4c; color: #eef0ff; }
+.workouts-widget-game-scene { display: block; width: 100%; height: auto; }
+.workouts-widget-game-body { padding: 14px 16px 16px; }
+.workouts-widget-game-title { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.workouts-widget-game h2 { font-size: 1.35em; line-height: 1.15; }
+.workouts-widget-game h3 { font-size: 1em; margin: 16px 0 6px; }
+.workouts-widget-game p { margin: 6px 0 0; }
+.workouts-widget-game-height strong { font-size: 1.5em; }
+.workouts-widget-game-small { font-size: 0.9em; color: #c6cdf5; }
+.workouts-widget-game-small a { color: #ffc93c; }
+.workouts-widget-game-small.stale { color: #ffd9df; }
+.workouts-widget-game-meter { height: 10px; margin-top: 8px; border-radius: 99px; background: #0d1438; overflow: hidden; }
+.workouts-widget-game-meter div { height: 100%; border-radius: 99px; background: #ff7a3d; }
+.workouts-widget-game-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+.workouts-widget-game-pips { display: flex; gap: 5px; }
+.workouts-widget-game-pips i { width: 16px; height: 16px; border-radius: 50%; border: 2px dashed #6673bb; }
+.workouts-widget-game-pips i.need { border: 2px solid #ffc93c; }
+.workouts-widget-game-pips i.on { border: 2px solid #ffc93c; background: #ffc93c; }
+
+.workouts-widget-game-gear, .workouts-widget-game-log { list-style: none; padding: 0; margin: 0; }
+.workouts-widget-game-gear { display: flex; flex-wrap: wrap; gap: 6px; }
+.workouts-widget-game-gear li { display: flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border-radius: 99px; background: #2b3573; font-size: 0.9em; }
+.workouts-widget-game-gear li.stolen { background: none; border: 1px dashed #ff9aab; color: #ffb9c5; }
+.workouts-widget-game-gear li.stolen span { filter: grayscale(1); opacity: 0.6; }
+.workouts-widget-game-log li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid #2b3573; font-size: 0.9em; }
+.workouts-widget-game-log time { color: #aeb7ec; }
+.workouts-widget-game-log li.caught, .workouts-widget-game-log li.miss { color: #ffb9c5; }
+
+.workouts-widget-game-shelter {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border: 1px solid #6673bb;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+}
+.workouts-widget-game-shelter[aria-pressed='true'] { background: #2b3573; border-color: #ffc93c; }
+.workouts-widget-game-rules { margin-top: 12px; }
+.workouts-widget-game-rules summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; }
+.workouts-widget-game-rules ul { margin: 0; padding-left: 18px; font-size: 0.92em; color: #dfe3ff; }
+.workouts-widget-game-rules li { margin-bottom: 7px; }
+
+.workouts-widget-game-climber { animation: wwg-bob 1.6s ease-in-out infinite; }
+.workouts-widget-game-slouch { animation: wwg-sway 2.4s ease-in-out infinite; transform-origin: 0 0; }
+.workouts-widget-game-flake { animation: wwg-snow 12s linear infinite; }
+.workouts-widget-game-pulse { animation: wwg-pulse 2s ease-in-out infinite; }
+@keyframes wwg-bob { 50% { transform: translateY(-2px); } }
+@keyframes wwg-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg); } }
+@keyframes wwg-snow { to { transform: translate(-18px, 275px); } }
+@keyframes wwg-pulse { 50% { transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) {
+  .workouts-widget-game-climber, .workouts-widget-game-slouch, .workouts-widget-game-pulse { animation: none; }
+  .workouts-widget-game-flake { display: none; }
+}

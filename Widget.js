@@ -121,7 +121,7 @@ function Circuit({ session, roundsDone, onRoundsChange }) {
                 roundsDone + 1),
             React.createElement("button", { className: "workouts-widget-link", onClick: () => setRestLeft(null) }, "Skip rest")))));
 }
-function SessionCard({ session, done, roundsDone, onDone, onRoundsChange, weather, featured }) {
+function SessionCard({ session, done, confirmed, roundsDone, onDone, onRoundsChange, weather, featured }) {
     const [timing, setTiming] = useState(false);
     const [open, setOpen] = useState(featured || !done);
     const finish = useCallback(() => onDone(true), [onDone]);
@@ -132,8 +132,8 @@ function SessionCard({ session, done, roundsDone, onDone, onRoundsChange, weathe
                 React.createElement("span", { className: "workouts-widget-card-name" }, session.title),
                 sessionMeta(session) && React.createElement("span", { className: "workouts-widget-card-meta" }, sessionMeta(session))),
             session.type !== 'rest' && (React.createElement("label", { className: "workouts-widget-check" },
-                React.createElement("input", { type: "checkbox", checked: done, onChange: (e) => onDone(e.target.checked) }),
-                React.createElement("span", null, done ? 'Done' : 'Done?')))),
+                React.createElement("input", { type: "checkbox", checked: done, disabled: confirmed, onChange: (e) => onDone(e.target.checked) }),
+                React.createElement("span", null, confirmed ? 'On Garmin' : done ? 'Done' : 'Done?')))),
         open && (React.createElement("div", { className: "workouts-widget-card-body" },
             React.createElement("p", { className: "workouts-widget-effort" }, session.effort),
             weather,
@@ -241,6 +241,11 @@ export default function Widget() {
     const gameLine = dayLine({
         game, loaded, dateKey, todayKey, sessions, planned: Boolean(found), doneHere: Boolean(dayState.done[featuredId])
     });
+    // A workout Garmin has seen ticks its own box.
+    const onGarmin = (id) => {
+        const day = game.days[dateKey] || {};
+        return (id === 'mobility' ? day.mobility : day.main) === 'done';
+    };
     // The week strip shows what Garmin confirmed once the game is running, and
     // the Done box until then.
     const dayMark = (key, doneHere) => {
@@ -270,7 +275,7 @@ export default function Widget() {
         React.createElement(GameNews, { news: news, onClose: clearNews }),
         React.createElement(GameBar, { line: gameLine, game: game, onOpen: () => { if (gameRef.current)
                 gameRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }),
-        React.createElement("div", { className: "workouts-widget-sessions" }, sessions.map((s) => (React.createElement(SessionCard, { key: `${dateKey}-${s.id}`, session: s, featured: s.id === featuredId, done: Boolean(dayState.done[s.id]), roundsDone: dayState.rounds[s.id] || 0, onDone: (v) => setDone(s.id, v), onRoundsChange: (n) => setRounds(s.id, s, n), weather: s.type === 'run' ? (React.createElement(WeatherChip, { forecast: weatherCache[dateKey], hasLocation: hasCoords, onSetup: () => setShowSettings(true) })) : null })))),
+        React.createElement("div", { className: "workouts-widget-sessions" }, sessions.map((s) => (React.createElement(SessionCard, { key: `${dateKey}-${s.id}`, session: s, featured: s.id === featuredId, done: Boolean(dayState.done[s.id]) || onGarmin(s.id), confirmed: onGarmin(s.id), roundsDone: dayState.rounds[s.id] || 0, onDone: (v) => setDone(s.id, v), onRoundsChange: (n) => setRounds(s.id, s, n), weather: s.type === 'run' ? (React.createElement(WeatherChip, { forecast: weatherCache[dateKey], hasLocation: hasCoords, onSetup: () => setShowSettings(true) })) : null })))),
         React.createElement("nav", { className: "workouts-widget-week", "aria-label": "This week" }, week.map((d) => {
             const k = toKey(d);
             const main = mainSession(getDay(d).sessions);

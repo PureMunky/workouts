@@ -1,7 +1,7 @@
 import React from '../react.js';
 import { addDays, fromKey, toKey } from '../plan.js';
 import { mountainName } from './engine.js';
-import { CAMP_EVERY, CHECK_URL, CLIMB, FREE_CLIMBS, MAKE_UP_DAYS, PEAK, STALE_HOURS, WIN_BACK } from './rules.js';
+import { CAMP_EVERY, CHECK_URL, CLIMB, FREE_CLIMBS, MAKE_UP_DAYS, PEAK, SETUP_URL, STALE_HOURS, WIN_BACK } from './rules.js';
 import Scene from './Scene.js';
 const feet = (n) => `${Math.abs(n).toLocaleString('en-US')} ft`;
 const signed = (n) => `${n < 0 ? '−' : '+'}${feet(n)}`;
@@ -137,7 +137,11 @@ export default function GamePanel({ game, checkedAt, dateKey, todayKey, sheltere
                     React.createElement("h3", null, "Trail log"),
                     React.createElement("ol", { className: "workouts-widget-game-log" }, game.events.slice(-5).reverse().map((e, i) => (React.createElement("li", { key: i, className: e.type },
                         React.createElement("time", null, shortDate(e.date)),
-                        e.text)))))))) : (React.createElement("p", { className: "workouts-widget-game-small" }, game.status === 'before' ? `The climb starts ${shortDate(game.firstDay)}.` : 'The climb starts once Garmin is connected. The steps are in the README.')),
+                        e.text)))))))) : (React.createElement("p", { className: "workouts-widget-game-small" }, game.status === 'before'
+                ? `The climb starts ${shortDate(game.firstDay)}.`
+                : React.createElement(React.Fragment, null,
+                    "The climb starts once Garmin is connected. ",
+                    React.createElement("a", { href: SETUP_URL, target: "_blank", rel: "noreferrer" }, "See how")))),
             canShelter && (React.createElement("button", { className: "workouts-widget-game-shelter", "aria-pressed": sheltered, onClick: onShelter }, sheltered
                 ? `⛺ Leave the shelter on ${dateKey === todayKey ? 'today' : weekday(dateKey)}`
                 : `⛺ Sick, hurt or travelling ${dateKey === todayKey ? 'today' : `on ${weekday(dateKey)}`}?`)),

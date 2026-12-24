@@ -144,7 +144,7 @@ export function playGame({ results, today, shelters = [], sessionsFor = planSess
                 climb(k, CLIMB.missedMain);
                 state.lead -= 1;
                 if (state.lead > 0) {
-                    say(k, 'miss', `Missed session. You slid back and the Slouch gained a step.`);
+                    say(k, 'miss', 'Missed session. The Slouch gained a step.');
                 }
                 else {
                     state.height = floor();

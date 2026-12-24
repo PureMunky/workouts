@@ -17,6 +17,7 @@ body{background:#5d55c4}
 .sim .go button+button{background:#fff;color:#1b2354}
 .sim .jump{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
 .sim .jump button{min-height:36px;border:0;background:none;color:#4348b5;text-decoration:underline;font-weight:500;padding:0;font-size:14px}
+.workouts-widget-game{scroll-margin-top:140px}
 .sim button:focus-visible{outline:3px solid #ff7a3d;outline-offset:2px}
 </style>
 </head>
@@ -24,7 +25,7 @@ body{background:#5d55c4}
 <header class="sim"><div>
 <p id="note">Preview with made-up workouts. Play a day at a time:</p>
 <div class="go"><button id="do">Do today’s workout</button><button id="skip">Skip it</button></div>
-<div class="jump"><button id="j-start">Start over</button><button id="j-bad">After a bad week</button><button id="j-top">Near the summit</button><button id="j-off">Before Garmin is connected</button></div>
+<div class="jump"><button id="j-start">Start over</button><button id="j-bad">A bad week</button><button id="j-top">Near the top</button><button id="j-off">Not connected yet</button></div>
 </div></header>
 <div id="root"><main class="app"><p style="color:#fff;text-align:center;padding:40px 0">Loading the climb…</p></main></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>

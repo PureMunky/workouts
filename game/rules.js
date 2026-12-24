@@ -5,6 +5,7 @@ import React from '../react.js';
 export const GAME_START = '2026-12-28';
 // Where the page reads results from. The "Check Garmin" workflow writes it.
 export const RESULTS_URL = 'https://raw.githubusercontent.com/PureMunky/workouts/game-data/results.json';
+export const SETUP_URL = 'https://github.com/PureMunky/workouts#connect-garmin';
 export const CHECK_URL = 'https://github.com/PureMunky/workouts/actions/workflows/check-garmin.yml';
 export const CLIMB = {
     main: 300, // the day's run or strength session

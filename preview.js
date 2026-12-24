@@ -24,6 +24,7 @@ window.fetch = async (url, ...rest) => {
   return new Response(JSON.stringify({ checkedAt: new RealDate(fakeStart - 60000).toISOString(), since: GAME_START, days: sim.days }));
 };
 
+const { playGame } = await import('./game/engine.js');
 const { default: Widget } = await import('./Widget.js');
 const e = React.createElement;
 const root = ReactDOM.createRoot(document.getElementById('root'));
@@ -53,14 +54,24 @@ function jump(plan) {
   clear();
   sim = { today: GAME_START, connected: true, days: {} };
   for (const c of plan) pass(c === '1');
+  // Treat the days jumped over as already seen, so only your own moves are news.
+  const checked = fromKey(sim.today);
+  checked.setHours(13, 19, 0, 0);
+  const g = playGame({ today: sim.today, start: GAME_START, results: { checkedAt: checked.toISOString(), since: GAME_START, days: sim.days } });
+  try { localStorage.setItem('workoutsWidget:game:seen', JSON.stringify({ height: g.height, events: g.events.length })); } catch (err) { /* ignore */ }
 }
 
-$('do').onclick = () => { pass(true); show(); };
-$('skip').onclick = () => { pass(false); show(); };
-$('j-start').onclick = () => { jump(''); show(); };
-$('j-bad').onclick = () => { jump('11111111111111' + '0000000'); show(); };
-$('j-top').onclick = () => { jump('1'.repeat(23)); show(); };
-$('j-off').onclick = () => { clear(); sim = { today: '2026-12-24', connected: false, days: {} }; show(); };
+const move = (done) => {
+  pass(done);
+  show();
+  setTimeout(() => document.querySelector('.workouts-widget-game')?.scrollIntoView({ block: 'start' }), 250);
+};
+$('do').onclick = () => move(true);
+$('skip').onclick = () => move(false);
+$('j-start').onclick = () => { jump(''); show(); scrollTo(0, 0); };
+$('j-bad').onclick = () => { jump('11111111111111' + '0000000'); show(); scrollTo(0, 0); };
+$('j-top').onclick = () => { jump('1'.repeat(23)); show(); scrollTo(0, 0); };
+$('j-off').onclick = () => { clear(); sim = { today: '2026-12-24', connected: false, days: {} }; show(); scrollTo(0, 0); };
 
 jump('1111111111'); // opens a week and a half in
 show();

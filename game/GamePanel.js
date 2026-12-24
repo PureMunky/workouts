@@ -38,7 +38,7 @@ export function dayLine({ game, loaded, dateKey, todayKey, sessions, planned, do
         case 'extra': return { tone: 'quiet', text: 'Garmin saw it. Rest days don’t score, so rest easy.' };
         case 'pending': return doneHere
             ? { tone: 'quiet', text: 'Marked done. Waiting for Garmin to confirm it.' }
-            : { tone: 'play', text: dateKey === todayKey ? `Do it: ${signed(CLIMB.main)}. Skip it: the Slouch gains a step.` : 'Waiting for the next Garmin check.' };
+            : { tone: 'play', text: dateKey === todayKey ? `Do it: ${signed(CLIMB.main)}. Skip it: the Slouch ${game.lead > 1 ? 'gains a step' : 'catches you'}.` : 'Waiting for the next Garmin check.' };
         default: return planned
             ? { tone: 'quiet', text: 'Rest day. The Slouch rests too.' }
             : { tone: 'play', text: `No plan, nothing to lose. Any workout is ${signed(CLIMB.main)}.` };

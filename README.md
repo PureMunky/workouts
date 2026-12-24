@@ -15,9 +15,52 @@ days no plan covers. Compatible with micro-frontend dashboards using Module Fede
   it; a 60-second rest countdown starts automatically
 - **Mark done**: each session has a Done checkbox; progress is saved per day in
   `localStorage`, and the week strip shows a green dot on days you did
+- **The climb**: a game scored from your Garmin workouts (see below)
 - **Week strip**: Mon to Sun at the bottom, tap a day to see it; arrows step day by day
 - **Weather**: on run days, a quick "fine to go outside" or "consider the treadmill"
   note once you add your city (free Open-Meteo API, no key)
+
+## The climb
+
+Finished workouts take you up a mountain and earn gear. Missed ones cost height
+and let the Slouch gain a step, and if it catches you it takes your newest gear.
+The full rules are on the page under "How the climb works", and every number is
+in `src/game/rules.js`.
+
+- Only planned sessions are scored, extra workouts are not, and rest, sick and
+  travel days cost nothing. A miss never asks for more or harder exercise.
+- A day counts as missed only when Garmin was checked after noon the next day.
+  Late syncs repair it, because the whole game is worked out again on each visit.
+- Scoring starts on `GAME_START`, or on the day Garmin is first connected if
+  that is later.
+- Past days are scored against `src/plan.js`, so add new blocks to `PLANS` and
+  leave the old ones in place.
+
+### How results reach the page
+
+`.github/workflows/check-garmin.yml` runs three times a day, asks Garmin's
+Personal API which workouts were done, and saves `results.json` on the
+`game-data` branch. The page reads that file.
+
+**What is public:** for each date, how many main and mobility sessions were done
+(0, 1 or 2), and when Garmin was last checked. Routes, times, distance, heart
+rate and names are never saved or logged.
+
+### Connect Garmin
+
+1. On a computer, sign in to Garmin Connect on the web and open **Settings**,
+   then **Personal API Key**. Create a key that lasts one year and copy it. It
+   is shown once.
+2. In this repo, open **Settings**, **Secrets and variables**, **Actions**, then
+   **New repository secret**. Name it `GARMIN_API_KEY` and paste the key.
+3. Open **Actions**, **Check Garmin**, **Run workflow**.
+
+Garmin emails you about a week before the key expires. If a check fails, GitHub
+emails you, and nothing counts as missed until checks work again.
+
+### Tests
+
+`node --test` runs the scoring against made-up histories. It needs no install.
 
 ## Changing the plan
 
@@ -151,10 +194,15 @@ When running is scheduled, the widget will check weather conditions:
 workouts/
 ├── .github/
 │   └── workflows/
+│       ├── check-garmin.yml    # Reads finished workouts for the game
 │       └── deploy.yml          # GitHub Actions deployment
+├── scripts/
+│   └── check-garmin.mjs        # What that workflow runs
+├── test/                       # node --test
 ├── src/
 │   ├── Widget.jsx              # Main widget (exposed via Module Federation)
 │   ├── plan.js                 # Training plan(s) by date
+│   ├── game/                   # The climb: rules, scoring, picture, panel
 │   ├── SegmentTimer.jsx        # Guided step-by-step timer
 │   ├── randomizer.js           # Original randomizer, for off-plan days
 │   ├── weather.js              # Open-Meteo weather helpers
@@ -177,6 +225,9 @@ The widget uses `localStorage` to persist:
 - `workoutsWidget:weatherLat` - Latitude for weather API
 - `workoutsWidget:weatherLon` - Longitude for weather API
 - `workoutsWidget:day:YYYY-MM-DD` - What you marked done that day
+- `workoutsWidget:game:shelters` - Days you were sick, hurt or travelling
+- `workoutsWidget:game:results` - The last results, for when you're offline
+- `workoutsWidget:game:seen` - What the game last told you about
 
 All storage keys are prefixed with `workoutsWidget:` to avoid conflicts.
 

@@ -38,7 +38,7 @@ in `src/game/rules.js`.
 
 ### How results reach the page
 
-`.github/workflows/check-garmin.yml` runs three times a day, asks Garmin's
+`.github/workflows/check-garmin.yml` runs six times a day, asks Garmin's
 Personal API which workouts were done, and saves `results.json` on the
 `game-data` branch. The page reads that file.
 
@@ -55,8 +55,9 @@ rate and names are never saved or logged.
    **New repository secret**. Name it `GARMIN_API_KEY` and paste the key.
 3. Open **Actions**, **Check Garmin**, **Run workflow**.
 
-Garmin emails you about a week before the key expires. If a check fails, GitHub
-emails you, and nothing counts as missed until checks work again.
+Garmin emails you about a week before the key expires. If Garmin is slow or down,
+a check tries four times over about a minute and a half before it fails. GitHub
+then emails you, and nothing counts as missed until checks work again.
 
 ### Tests
 

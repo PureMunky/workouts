@@ -16,21 +16,34 @@ const API = 'https://personal.connectapi.garmin.com';
 const PAGE = 99;
 const LOOK_BACK = 45; // days re-read each time, so late syncs and deletions are seen
 
-async function ask(fetcher, url, options, what) {
-  const res = await fetcher(url, options);
-  if (res.ok) return res;
-  if (res.status === 401 || res.status === 403) {
-    throw new Error(`Garmin refused the key (${what}). It has probably expired: make a new one in Garmin Connect and update the GARMIN_API_KEY secret.`);
+const WAITS = [5, 20, 60]; // seconds before each new try when Garmin is slow or down
+const sleep = (secs) => new Promise((done) => setTimeout(done, secs * 1000));
+
+async function ask(fetcher, url, options, what, wait = sleep) {
+  for (let tries = 0; ; tries++) {
+    let res = null;
+    try {
+      res = await fetcher(url, { ...options, signal: AbortSignal.timeout(30000) });
+    } catch (e) { /* no connection or no answer in time: treated like a 5xx below */ }
+    if (res && res.ok) return res;
+    if (res && (res.status === 401 || res.status === 403)) {
+      throw new Error(`Garmin refused the key (${what}). It has probably expired: make a new one in Garmin Connect and update the GARMIN_API_KEY secret.`);
+    }
+    const passing = !res || res.status === 429 || res.status >= 500;
+    if (!passing || tries >= WAITS.length) {
+      throw new Error(`Garmin ${res ? `answered ${res.status}` : 'did not answer'} (${what}). The next run will try again.`);
+    }
+    await wait(WAITS[tries]);
   }
-  throw new Error(`Garmin answered ${res.status} (${what}). The next run will try again.`);
 }
 
-export async function getActivities(key, from, to, fetcher = fetch) {
+export async function getActivities(key, from, to, fetcher = fetch, wait = sleep) {
   const tokenRes = await ask(
     fetcher,
     `${API}/personalapitoken-service/personal-api/personal-api-key/token`,
     { method: 'POST', headers: { Authorization: `ApiKey ${key}` } },
-    'sign-in'
+    'sign-in',
+    wait
   );
   const token = (await tokenRes.text()).trim(); // the token comes as plain text
 
@@ -41,7 +54,8 @@ export async function getActivities(key, from, to, fetcher = fetch) {
       fetcher,
       `${API}/activitylist-service/activities/search/activities?${query}`,
       { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
-      'activities'
+      'activities',
+      wait
     );
     const page = await res.json();
     if (!Array.isArray(page)) throw new Error('Garmin sent something unexpected. The next run will try again.');

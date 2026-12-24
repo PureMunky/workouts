@@ -73,5 +73,10 @@ $('j-bad').onclick = () => { jump('11111111111111' + '0000000'); show(); scrollT
 $('j-top').onclick = () => { jump('1'.repeat(23)); show(); scrollTo(0, 0); };
 $('j-off').onclick = () => { clear(); sim = { today: '2026-12-24', connected: false, days: {} }; show(); scrollTo(0, 0); };
 
-jump('1111111111'); // opens a week and a half in
-show();
+function start(saved) {
+  jump('1111111111'); // opens a week and a half in
+  if (saved && saved.today) sim = saved;
+  show();
+}
+window.claude?.hot?.snapshot?.(() => sim);
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);

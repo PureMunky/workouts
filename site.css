@@ -328,6 +328,28 @@ body {
 }
 
 /* The climb. Classes start with workouts-widget-game- */
+.workouts-widget-game-marker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: -10px 0 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1b2354;
+}
+.workouts-widget-game-marker-track { position: relative; flex: 1; height: 24px; }
+.workouts-widget-game-marker-track > * { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.workouts-widget-game-marker-track .path { left: 0; right: 4%; height: 4px; border-radius: 4px; background: #dfe1f3; transform: translateY(-50%); }
+.workouts-widget-game-marker-track .climbed { left: 15%; height: 4px; background: #ff7a3d; transform: translateY(-50%); }
+.workouts-widget-game-marker-track .camp { width: 8px; height: 8px; border-radius: 50%; background: #fff; border: 2px solid #c3c7e6; }
+.workouts-widget-game-marker-track .camp.on { background: #ffc93c; border-color: #ffc93c; }
+.workouts-widget-game-marker-track .flag { left: 97%; width: 13px; height: 17px; transform: translate(-25%, -85%); }
+.workouts-widget-game-marker-track .slouch { width: 20px; height: 18px; transform: translate(-50%, -60%); }
+.workouts-widget-game-marker-track .you { width: 15px; height: 15px; border-radius: 50%; background: #ff7a3d; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #1b2354; }
+.workouts-widget-game-marker-text { font-size: 0.9em; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .workouts-widget-game-bar {
   display: flex;
   flex-direction: column;

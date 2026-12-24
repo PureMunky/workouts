@@ -44,15 +44,42 @@ export function dayLine({ game, loaded, dateKey, todayKey, sessions, planned, do
             : { tone: 'play', text: `No plan, nothing to lose. Any workout is ${signed(CLIMB.main)}.` };
     }
 }
+// The small marker at the very top: you on the way to the summit, with the
+// Slouch behind. A tap goes to the full picture.
+export function GameMarker({ game, onOpen }) {
+    const live = game.status === 'live';
+    const you = 15 + (game.onMountain / PEAK) * 81; // percent, with room behind for the Slouch
+    const slouch = you - 3 - game.lead * 2.2;
+    const where = live ? feet(game.onMountain) : 'Base camp';
+    const label = live
+        ? `You are at ${where} of ${feet(PEAK)} on ${mountainName(game.mountain)}, with the Slouch ${steps(game.lead)} behind you. See the climb.`
+        : 'You are at base camp. See the climb.';
+    return (React.createElement("button", { className: "workouts-widget-game-marker", onClick: onOpen, "aria-label": label },
+        React.createElement("span", { className: "workouts-widget-game-marker-track" },
+            React.createElement("i", { className: "path" }),
+            React.createElement("i", { className: "climbed", style: { width: `${you - 15}%` } }),
+            Array.from({ length: PEAK / CAMP_EVERY - 1 }, (_, i) => (React.createElement("i", { key: i, className: `camp ${game.camp - game.mountain * PEAK >= (i + 1) * CAMP_EVERY ? 'on' : ''}`, style: { left: `${15 + ((i + 1) * CAMP_EVERY * 81) / PEAK}%` } }))),
+            React.createElement("svg", { className: "flag", viewBox: "0 0 12 16", "aria-hidden": "true" },
+                React.createElement("path", { d: "M2 15V1l9 3.5L2 8", fill: "#ff3b4e", stroke: "#1b2354", strokeWidth: "1.6", strokeLinejoin: "round", strokeLinecap: "round" })),
+            React.createElement("svg", { className: "slouch", style: { left: `${slouch}%` }, viewBox: "0 0 20 18", "aria-hidden": "true" },
+                React.createElement("path", { d: "M1 17Q0 2 10 2t9 15z", fill: "#8f7bd6" }),
+                live
+                    ? React.createElement("g", null,
+                        React.createElement("circle", { cx: "9", cy: "9", r: "2.6", fill: "#fff" }),
+                        React.createElement("circle", { cx: "15", cy: "9", r: "2.4", fill: "#fff" }),
+                        React.createElement("circle", { cx: "10", cy: "9.4", r: "1.2", fill: "#2b2150" }),
+                        React.createElement("circle", { cx: "15.8", cy: "9.4", r: "1.2", fill: "#2b2150" }))
+                    : React.createElement("path", { d: "M7 9.5q2 1.6 4 0M13 9.5q2 1.6 4 0", stroke: "#2b2150", strokeWidth: "1.3", fill: "none", strokeLinecap: "round" })),
+            React.createElement("i", { className: "you", style: { left: `${you}%` } })),
+        React.createElement("span", { className: "workouts-widget-game-marker-text" }, where)));
+}
 export function GameBar({ line, game, onOpen }) {
     if (!line)
         return null;
     return (React.createElement("button", { className: `workouts-widget-game-bar ${line.tone}`, onClick: onOpen },
         React.createElement("span", { className: "workouts-widget-game-bar-text" }, line.text),
         game.status === 'live' && (React.createElement("span", { className: "workouts-widget-game-bar-stats" },
-            "\u26F0\uFE0F ",
-            feet(game.height),
-            " \u00B7 \uD83D\uDC3E ",
+            "\uD83D\uDC3E ",
             steps(game.lead),
             " behind you",
             game.streak > 1 ? ` · 🔥 ${game.streak} in a row` : ''))));
@@ -145,7 +172,7 @@ export default function GamePanel({ game, checkedAt, dateKey, todayKey, sheltere
                     "The climb starts once Garmin is connected. ",
                     React.createElement("a", { href: SETUP_URL, target: "_blank", rel: "noreferrer" }, "See how")))),
             canShelter && (React.createElement("button", { className: "workouts-widget-game-shelter", "aria-pressed": sheltered, onClick: onShelter }, sheltered
-                ? `⛺ Leave the shelter on ${dateKey === todayKey ? 'today' : weekday(dateKey)}`
+                ? `⛺ Leave the shelter ${dateKey === todayKey ? 'today' : `on ${weekday(dateKey)}`}`
                 : `⛺ Sick, hurt or travelling ${dateKey === todayKey ? 'today' : `on ${weekday(dateKey)}`}?`)),
             React.createElement("details", { className: "workouts-widget-game-rules" },
                 React.createElement("summary", null, "How the climb works"),

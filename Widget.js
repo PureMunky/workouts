@@ -4,7 +4,7 @@ import { addDays, fromKey, planFor, sessionsFor, startOfWeek, toKey } from './pl
 import { generateWorkout } from './randomizer.js';
 import { geocodeCity, getWeatherForecast, isGoodRunningWeather } from './weather.js';
 import SegmentTimer from './SegmentTimer.js';
-import GamePanel, { dayLine, GameBar, GameNews } from './game/GamePanel.js';
+import GamePanel, { dayLine, GameBar, GameMarker, GameNews } from './game/GamePanel.js';
 import useGame from './game/useGame.js';
 const STORAGE = 'workoutsWidget:';
 // ---------- storage (wrapped: storage can be blocked) ----------
@@ -266,7 +266,10 @@ export default function Widget() {
         kicker = 'Earlier';
     else if (dateKey > todayKey)
         kicker = 'Coming up';
+    const openGame = () => { if (gameRef.current)
+        gameRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     return (React.createElement("div", { className: "workouts-widget" },
+        React.createElement(GameMarker, { game: game, onOpen: openGame }),
         React.createElement("div", { className: "workouts-widget-top" },
             React.createElement("button", { className: "workouts-widget-nav", onClick: () => setDateKey(toKey(addDays(date, -1))), "aria-label": "Previous day" }, "\u2039"),
             React.createElement("div", { className: "workouts-widget-heading" },
@@ -276,8 +279,7 @@ export default function Widget() {
             React.createElement("button", { className: "workouts-widget-nav", onClick: () => setDateKey(toKey(addDays(date, 1))), "aria-label": "Next day" }, "\u203A")),
         !isToday && (React.createElement("button", { className: "workouts-widget-link workouts-widget-back", onClick: () => setDateKey(todayKey) }, "\u2190 Back to today")),
         React.createElement(GameNews, { news: news, onClose: clearNews }),
-        React.createElement(GameBar, { line: gameLine, game: game, onOpen: () => { if (gameRef.current)
-                gameRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }),
+        React.createElement(GameBar, { line: gameLine, game: game, onOpen: openGame }),
         React.createElement("div", { className: "workouts-widget-sessions" }, sessions.map((s) => (React.createElement(SessionCard, { key: `${dateKey}-${s.id}`, session: s, featured: s.id === featuredId, done: Boolean(dayState.done[s.id]) || onGarmin(s.id), confirmed: onGarmin(s.id), roundsDone: dayState.rounds[s.id] || 0, onDone: (v) => setDone(s.id, v), onRoundsChange: (n) => setRounds(s.id, s, n), weather: s.type === 'run' ? (React.createElement(WeatherChip, { forecast: weatherCache[dateKey], hasLocation: hasCoords, onSetup: () => setShowSettings(true) })) : null })))),
         React.createElement("nav", { className: "workouts-widget-week", "aria-label": "This week" }, week.map((d) => {
             const k = toKey(d);

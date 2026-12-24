@@ -85,7 +85,9 @@ export default function GamePanel({ game, checkedAt, dateKey, todayKey, sheltere
     const toCamp = CAMP_EVERY - (game.height % CAMP_EVERY);
     const stale = live && checkedAt && Date.now() - checkedAt.getTime() > STALE_HOURS * 3600000;
     const { week } = game;
-    const canShelter = live && dateKey >= game.firstDay && dateKey >= toKey(addDays(fromKey(todayKey), -2)) &&
+    const day = game.days[dateKey] || {};
+    const allDone = ![day.main, day.mobility].some((s) => s && s !== 'done' && s !== 'madeup' && s !== 'extra');
+    const canShelter = live && !(dateKey <= todayKey && allDone) && dateKey >= game.firstDay && dateKey >= toKey(addDays(fromKey(todayKey), -2)) &&
         dateKey <= toKey(addDays(fromKey(todayKey), 14));
     const label = live
         ? `You are at ${feet(game.onMountain)} on ${mountainName(game.mountain)}, with the Slouch ${steps(game.lead)} behind you.`

@@ -5,8 +5,9 @@ name: Check Garmin
 
 on:
   schedule:
-    # UTC. In Ohio: about 9:17 AM, 1:17 PM and 9:17 PM (an hour later in summer).
-    - cron: '17 2,14,18 * * *'
+    # UTC. In Ohio: 17 past 7 and 10 AM, 1, 4, 7 and 10 PM (an hour later in
+    # summer). GitHub can start these hours late or skip one, so there are spares.
+    - cron: '17 0,3,12,15,18,21 * * *'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +23,7 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4

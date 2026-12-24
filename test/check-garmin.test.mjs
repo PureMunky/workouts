@@ -32,6 +32,38 @@ test('an expired key says what to do and never prints the key', async () => {
   await assert.rejects(getActivities('sekrit', 'a', 'b', fetcher), (e) => /make a new one/.test(e.message) && !/sekrit/.test(e.message));
 });
 
+// Fails the first requests with the given answers, then works.
+function shaky(problems, activities) {
+  const { fetcher } = garmin(activities);
+  const left = [...problems];
+  const waits = [];
+  return {
+    waits,
+    wait: async (secs) => { waits.push(secs); },
+    fetcher: async (url, options) => {
+      if (!left.length) return fetcher(url, options);
+      const status = left.shift();
+      if (!status) throw new TypeError('fetch failed');
+      return { ok: false, status };
+    }
+  };
+}
+
+test('a slow or unreachable Garmin is tried again', async () => {
+  const { fetcher, wait, waits } = shaky([504, null, 429], [run('2027-01-04')]);
+  assert.equal((await getActivities('k', 'a', 'b', fetcher, wait)).length, 1);
+  assert.deepEqual(waits, [5, 20, 60]);
+});
+
+test('it gives up after four tries, and at once on a refused key', async () => {
+  const down = shaky([504, 504, 504, 504, 504], []);
+  await assert.rejects(getActivities('k', 'a', 'b', down.fetcher, down.wait), /answered 504 \(sign-in\)/);
+  assert.equal(down.waits.length, 3);
+  const refused = shaky([401], []);
+  await assert.rejects(getActivities('k', 'a', 'b', refused.fetcher, refused.wait), /refused the key/);
+  assert.equal(refused.waits.length, 0);
+});
+
 test('only dates and counts are published', () => {
   const r = buildResults(null, [run('2026-12-28')], new Date('2026-12-28T18:17:00Z'), '2026-11-13');
   assert.deepEqual(r, { checkedAt: '2026-12-28T18:17:00.000Z', since: '2026-12-28', days: { '2026-12-28': [1, 0] } });

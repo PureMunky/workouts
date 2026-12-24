@@ -4,7 +4,7 @@ import { addDays, fromKey, planFor, sessionsFor, startOfWeek, toKey } from './pl
 import { generateWorkout } from './randomizer';
 import { geocodeCity, getWeatherForecast, isGoodRunningWeather } from './weather';
 import SegmentTimer from './SegmentTimer';
-import GamePanel, { dayLine, GameBar, GameNews } from './game/GamePanel';
+import GamePanel, { dayLine, GameBar, GameMarker, GameNews } from './game/GamePanel';
 import useGame from './game/useGame';
 
 const STORAGE = 'workoutsWidget:';
@@ -337,8 +337,11 @@ export default function Widget() {
   if (dateKey < todayKey) kicker = 'Earlier';
   else if (dateKey > todayKey) kicker = 'Coming up';
 
+  const openGame = () => { if (gameRef.current) gameRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
   return (
     <div className="workouts-widget">
+      <GameMarker game={game} onOpen={openGame} />
       <div className="workouts-widget-top">
         <button className="workouts-widget-nav" onClick={() => setDateKey(toKey(addDays(date, -1)))} aria-label="Previous day">‹</button>
         <div className="workouts-widget-heading">
@@ -361,7 +364,7 @@ export default function Widget() {
       <GameBar
         line={gameLine}
         game={game}
-        onOpen={() => { if (gameRef.current) gameRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+        onOpen={openGame}
       />
 
       <div className="workouts-widget-sessions">

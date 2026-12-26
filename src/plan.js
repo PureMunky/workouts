@@ -66,7 +66,9 @@ function runSession({ id, title, time, run, walk, reps, note }) {
   };
 }
 
-function strengthSession({ rounds }) {
+const STRENGTH_REPS = { squats: '10', pushups: '5 to 10', plank: '30 sec', bridges: '10' };
+
+function strengthSession({ rounds, reps = STRENGTH_REPS }) {
   return {
     id: 'strength',
     type: 'circuit',
@@ -78,16 +80,16 @@ function strengthSession({ rounds }) {
     rounds,
     restSecs: 60,
     exercises: [
-      { name: 'Squats', reps: '10' },
-      { name: 'Push-ups', reps: '5 to 10', tip: 'Knees or an incline is fine' },
+      { name: 'Squats', reps: reps.squats },
+      { name: 'Push-ups', reps: reps.pushups, tip: 'Knees or an incline is fine' },
       { name: 'Reverse lunges', reps: '8 each leg' },
-      { name: 'Plank', reps: '30 sec' },
-      { name: 'Glute bridges', reps: '10' }
+      { name: 'Plank', reps: reps.plank },
+      { name: 'Glute bridges', reps: reps.bridges }
     ]
   };
 }
 
-function mobilitySession() {
+function mobilitySession({ time = '8:30 PM' } = {}) {
   const stretches = [
     { name: 'Standing forward fold', secs: 90 },
     { name: 'Seated hamstring stretch', side: 'Left leg', secs: 60 },
@@ -105,7 +107,7 @@ function mobilitySession() {
     type: 'stretch',
     icon: '🧘',
     title: '10-min mobility',
-    time: '8:30 PM',
+    time,
     minutes: 10,
     effort: 'Gentle. Ease in and breathe, no bouncing.',
     steps: [
@@ -148,6 +150,38 @@ const COMEBACK_INTERVALS = {
   4: { run: 2, walk: 1, reps: 7 }
 };
 
+// ---------- the winter build (Dec 28, 2026 to Jan 24, 2027) ----------
+
+// One thing changes at a time: longer runs in week 2, a third run (Thursday) in
+// week 3, longer runs and nothing else in week 4. Saturday adds one round.
+const BUILD_INTERVALS = {
+  1: { run: 1, walk: 1, reps: 8 },
+  2: { run: 2, walk: 1, reps: 6 },
+  3: { run: 2, walk: 1, reps: 6 },
+  4: { run: 3, walk: 1, reps: 5 }
+};
+const BUILD_STRENGTH = { squats: '15', pushups: '8 to 12', plank: '40 sec', bridges: '15' }; // weeks 3 and 4
+const BUILD_MOBILITY_DAYS = [0, 1, 4, 5]; // Sun, Mon, Thu, Fri
+const BUILD_LATE_MOBILITY = ['2027-01-07', '2027-01-21']; // "Prepare for Cleaners" runs to 9 PM
+
+function buildMain(date, week) {
+  const day = date.getDay();
+  const iv = BUILD_INTERVALS[week];
+  // Week 1 strength is Wednesday, not Monday: Dec 28 has appointments.
+  const strengthDays = week === 1 ? [3, 5] : [1, 5];
+
+  if (strengthDays.includes(day)) {
+    return strengthSession({ rounds: 3, reps: week >= 3 ? BUILD_STRENGTH : undefined });
+  }
+  if (day === 2 || (day === 4 && week >= 3)) {
+    return runSession({ id: 'run', title: 'Easy run/walk', time: '8:00 AM', ...iv });
+  }
+  if (day === 6) {
+    return runSession({ id: 'run', title: 'Longer run/walk', time: '8:00 AM', ...iv, reps: iv.reps + 1 });
+  }
+  return null;
+}
+
 export const PLANS = [
   {
     name: 'Comeback plan',
@@ -180,6 +214,21 @@ export const PLANS = [
       }
 
       sessions.push(mobilitySession());
+      return sessions;
+    }
+  },
+  {
+    name: 'Winter build',
+    start: '2026-12-28',
+    end: '2027-01-24',
+    firstMonday: '2026-12-28',
+    weeks: 4,
+    sessionsFor(date, week) {
+      const sessions = [buildMain(date, week) || restSession()];
+      if (BUILD_MOBILITY_DAYS.includes(date.getDay())) {
+        const late = BUILD_LATE_MOBILITY.includes(toKey(date));
+        sessions.push(mobilitySession({ time: late ? '9:00 PM' : '8:30 PM' }));
+      }
       return sessions;
     }
   }

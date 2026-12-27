@@ -11,6 +11,7 @@ days no plan covers. Compatible with micro-frontend dashboards using Module Fede
 - **Guided timer** for runs and stretching: shows what to do now, the countdown,
   what's next and the round you're on, and beeps/vibrates at each change
   (keeps the screen awake where the browser allows)
+- **Skills**: agility or acrobatics first in each strength session, with its own timer
 - **Strength rounds**: the exercise list once, then tap each round as you finish
   it; a 60-second rest countdown starts automatically
 - **Mark done**: each session has a Done checkbox; progress is saved per day in

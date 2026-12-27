@@ -29,7 +29,7 @@ function cue(final = false) {
   } catch (e) { /* audio blocked */ }
 }
 
-export default function SegmentTimer({ segments, onComplete, onClose }) {
+export default function SegmentTimer({ segments, onComplete, onClose, doneText = "Nice work. It's marked as done." }) {
   const [index, setIndex] = useState(0);
   const [endsAt, setEndsAt] = useState(() => Date.now() + segments[0].secs * 1000);
   const [pausedLeft, setPausedLeft] = useState(null); // seconds left while paused
@@ -109,7 +109,7 @@ export default function SegmentTimer({ segments, onComplete, onClose }) {
     return (
       <div className="workouts-widget-timer workouts-widget-timer-done">
         <div className="workouts-widget-timer-now">Done! 🎉</div>
-        <div className="workouts-widget-timer-detail">Nice work. It's marked as done.</div>
+        <div className="workouts-widget-timer-detail">{doneText}</div>
         <div className="workouts-widget-timer-buttons">
           <button className="workouts-widget-btn" onClick={onClose}>Close</button>
         </div>

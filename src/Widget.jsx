@@ -145,6 +145,43 @@ function Circuit({ session, roundsDone, onRoundsChange }) {
   );
 }
 
+// The skill part of a strength session: what to do, where, and its own timer.
+// Finishing it does not finish the session, because the circuit comes next.
+function SkillBlock({ skill }) {
+  const [timing, setTiming] = useState(false);
+  return (
+    <div className="workouts-widget-part">
+      <h3 className="workouts-widget-part-title">Part 1: {skill.title}, {skill.minutes} min</h3>
+      <p className="workouts-widget-part-text"><strong>Where:</strong> {skill.place}</p>
+      {timing ? (
+        <SegmentTimer
+          segments={skill.segments}
+          doneText="Now do the calisthenics below."
+          onClose={() => setTiming(false)}
+        />
+      ) : (
+        <>
+          <ol className="workouts-widget-exercises">
+            {skill.drills.map((d) => (
+              <li key={d.name}>
+                <span className="workouts-widget-ex-name">
+                  {d.name}
+                  <span className="workouts-widget-ex-tip">{d.how}</span>
+                </span>
+                <span className="workouts-widget-ex-reps">{d.amount}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="workouts-widget-part-text">Rest 20 seconds after each go. {skill.stop}</p>
+          <button className="workouts-widget-btn workouts-widget-start" onClick={() => setTiming(true)}>
+            ▶ Start {skill.title.toLowerCase()} timer
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function SessionCard({ session, done, confirmed, roundsDone, onDone, onRoundsChange, weather, featured }) {
   const [timing, setTiming] = useState(false);
   const [open, setOpen] = useState(featured || !done);
@@ -195,6 +232,15 @@ function SessionCard({ session, done, confirmed, roundsDone, onDone, onRoundsCha
                     </li>
                   ))}
                 </ol>
+              )}
+              {session.skill && (
+                <>
+                  <SkillBlock key={session.title} skill={session.skill} />
+                  <h3 className="workouts-widget-part-title">
+                    Part 2: Calisthenics, {session.rounds} rounds
+                  </h3>
+                  <p className="workouts-widget-part-text">Do every exercise once, rest 60 seconds, then go again.</p>
+                </>
               )}
               {session.type === 'circuit' && (
                 <Circuit session={session} roundsDone={roundsDone} onRoundsChange={onRoundsChange} />

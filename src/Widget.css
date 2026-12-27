@@ -160,6 +160,11 @@
 .workouts-widget-ex-tip { font-weight: 400; font-size: 0.8em; color: var(--ww-muted); }
 .workouts-widget-ex-reps { font-weight: 700; white-space: nowrap; color: var(--ww-accent-2); }
 
+/* a strength session in two parts */
+.workouts-widget-part { margin-bottom: 18px; }
+.workouts-widget-part-title { margin: 14px 0 4px; font-size: 1.05em; color: var(--ww-text); }
+.workouts-widget-part-text { margin: 6px 0; font-size: 0.9em; color: var(--ww-muted); }
+
 /* strength rounds */
 .workouts-widget-rounds-label { margin: 14px 0 6px; font-size: 0.9em; color: var(--ww-muted); }
 .workouts-widget-rounds { display: flex; gap: 8px; }
